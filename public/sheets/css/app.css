@@ -417,3 +417,20 @@ body { font-family: Tahoma, "Microsoft YaHei", "PingFang SC", sans-serif; font-s
   .sv-list { height: 200px; }
   .sv-row { padding: 8px; font-size: 13px; }
 }
+/* 公式智能提示 */
+.fn-suggest { position: fixed; z-index: 300; min-width: 220px; max-width: 340px; max-height: 220px; overflow: auto; background: #fff; border: 1px solid #003c74; box-shadow: 2px 2px 4px rgba(0,0,0,.25); font-size: 12px; }
+.fn-suggest .row { padding: 3px 8px; cursor: default; display: flex; gap: 8px; align-items: baseline; white-space: nowrap; }
+.fn-suggest .row b { color: #003c74; }
+.fn-suggest .row .sig { color: #777; overflow: hidden; text-overflow: ellipsis; }
+.fn-suggest .row.active { background: #316ac5; color: #fff; }
+.fn-suggest .row.active b, .fn-suggest .row.active .sig { color: #fff; }
+.fn-hint { position: fixed; z-index: 300; max-width: 420px; background: #ffffe1; border: 1px solid #837a54; padding: 4px 8px; font-size: 12px; box-shadow: 2px 2px 4px rgba(0,0,0,.2); }
+.fn-hint .sig { font-family: Consolas, monospace; }
+.fn-hint .sig .cur { background: #316ac5; color: #fff; padding: 0 2px; }
+.fn-hint .desc { color: #555; margin-top: 2px; }
+
+/* 透视表多字段选择 */
+.pv-field { align-items: flex-start; }
+.pv-field select[multiple] { flex: 1; min-width: 0; height: auto; }
+.pv-move { display: inline-flex; flex-direction: column; gap: 2px; margin-left: 4px; }
+.pv-move button { min-width: 24px; padding: 0 4px; line-height: 18px; }

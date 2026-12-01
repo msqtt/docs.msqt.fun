@@ -12,18 +12,19 @@ const p = await connect();
 await p.send('Network.enable');
 await p.viewport(1440, 900);
 
-/* 1. /excel/ CSV 深链（404 重定向 → 静态读取仓库文件） */
-await p.goto(BASE + '/excel/test/fixtures/sales.csv');
+/* 1. /sheets/{path} CSV 深链（404 重定向 → 静态读取仓库文件） */
+await p.goto(BASE + '/sheets/test/fixtures/sales.csv');
 let ok = await p.waitFor(`document.querySelector('td[data-r="1"][data-c="3"]')?.textContent === '24000'`, 15000);
 check('pages csv: D2=24000', ok);
-const u1 = await p.eval(`location.pathname + location.search`);
-check('pages csv: 重定向到 sheets shell', u1.includes('/sheets/') && u1.includes('path='), u1);
+const u1raw = await p.eval(`location.pathname + location.search`);
+const u1 = u1raw.replace(/^\/docs\.msqt\.fun/, '');
+check('pages csv: URL 保持 /sheets/{path}', u1 === '/sheets/test/fixtures/sales.csv', u1raw);
 const hidden = await p.waitFor(`[...document.querySelectorAll('[data-act="open-server"],[data-act="save-server"]')].every(li => li.style.display === 'none')`, 8000);
 check('pages: 服务器菜单项已隐藏', hidden);
 await p.shot('/tmp/xppages-1-csv.png');
 
 /* 2. XLSX 深链 + 公式 */
-await p.goto(BASE + '/excel/test/fixtures/sales.xlsx');
+await p.goto(BASE + '/sheets/test/fixtures/sales.xlsx');
 ok = await p.waitFor(`document.querySelector('td[data-r="1"][data-c="4"]')?.textContent === '130000'`, 15000);
 check('pages xlsx: E2=130000', ok);
 const tabs = await p.eval(`[...document.querySelectorAll('#sheetTabs button')].map(b => b.textContent).join(',')`);
@@ -42,6 +43,11 @@ const mdT = await p.eval(`document.querySelector('#title-text')?.textContent || 
 check('pages md: 标题', mdT.includes('示例文档'), mdT);
 await p.shot('/tmp/xppages-2-md.png');
 
+/* 4b. /sheets/{path}.md 别名 → docs 阅读器 */
+await p.goto(BASE + '/sheets/' + encodeURIComponent('示例文档.md'));
+ok = await p.waitFor(`document.querySelector('#reader') && document.querySelector('#reader').textContent.length > 100`, 20000);
+check('pages md: /sheets/*.md 别名', ok);
+
 /* 5. 站点首页 */
 await p.goto(BASE + '/');
 ok = await p.waitFor(`document.querySelector('#app-window') || document.querySelector('#desktop')`, 10000);
@@ -54,7 +60,7 @@ check('pages: sheets 独立入口', ok);
 
 /* 7. 移动端深链 */
 await p.viewport(393, 851, true);
-await p.goto(BASE + '/excel/test/fixtures/sales.csv');
+await p.goto(BASE + '/sheets/test/fixtures/sales.csv');
 ok = await p.waitFor(`document.querySelector('td[data-r="1"][data-c="3"]')?.textContent === '24000'`, 15000);
 check('pages mobile: csv 打开', ok);
 await p.shot('/tmp/xppages-3-mobile.png');
@@ -64,7 +70,7 @@ check('无页面脚本错误', errs.length === 0, JSON.stringify(errs.slice(0, 5
 const bad = p.events
   .filter(e => e.method === 'Network.responseReceived' && e.params.response.status >= 400)
   .map(e => e.params.response.url)
-  .filter(u => !u.includes('/api/') && !u.includes('/excel/') && !u.includes('/md/'));
+  .filter(u => !u.includes('/api/') && !u.includes('/md/') && !/\.(csv|tsv|xlsx|xls|md)$/i.test(u));
 check('无意外资源 404', bad.length === 0, JSON.stringify(bad.slice(0, 5)));
 await p.close();
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILURES`);

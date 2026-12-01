@@ -303,13 +303,14 @@
     <div class="field-row"><label for="pvSheet">源工作表</label><select id="pvSheet"></select></div>
     <div class="field-row"><label for="pvRange">数据区域</label><input type="text" id="pvRange" spellcheck="false"></div>
     <div class="pv-grid">
-      <div class="field-row"><label for="pvRow">行字段</label><select id="pvRow"></select></div>
-      <div class="field-row"><label for="pvCol">列字段</label><select id="pvCol"></select></div>
-      <div class="field-row"><label for="pvVal">值字段</label><select id="pvVal"></select></div>
+      <div class="field-row pv-field"><label for="pvRow">行字段</label><select id="pvRow" multiple size="4"></select><span class="pv-move"><button type="button" data-pvmove="pvRow:-1" title="上移">↑</button><button type="button" data-pvmove="pvRow:1" title="下移">↓</button></span></div>
+      <div class="field-row pv-field"><label for="pvCol">列字段</label><select id="pvCol" multiple size="4"></select><span class="pv-move"><button type="button" data-pvmove="pvCol:-1" title="上移">↑</button><button type="button" data-pvmove="pvCol:1" title="下移">↓</button></span></div>
+      <div class="field-row pv-field"><label for="pvVal">值字段</label><select id="pvVal" multiple size="4"></select><span class="pv-move"><button type="button" data-pvmove="pvVal:-1" title="上移">↑</button><button type="button" data-pvmove="pvVal:1" title="下移">↓</button></span></div>
       <div class="field-row"><label for="pvAgg">汇总方式</label><select id="pvAgg">
         <option value="sum">求和</option><option value="count">计数</option><option value="avg">平均值</option><option value="max">最大值</option><option value="min">最小值</option>
       </select></div>
     </div>
+    <p class="dialog-note">按住 Ctrl / Cmd 点击可多选字段，↑↓ 调整字段顺序；列字段可留空。</p>
     <div class="chk-row"><input type="checkbox" id="pvTotals" checked><label for="pvTotals">包含总计</label></div>
     <div class="pv-preview"><table id="pvPreview"></table></div>
     <p class="dialog-note" id="pvMsg"></p>
@@ -403,6 +404,8 @@
 </div>
 
 <ul id="ctxMenu" class="ctx-menu" hidden></ul>
+<div id="fnSuggest" class="fn-suggest" hidden></div>
+<div id="fnHint" class="fn-hint" hidden></div>
 <div id="toast" hidden></div>
 <input type="file" id="fileInput" hidden accept=".csv,.tsv,.txt,.xlsx,.xls,.json">
 <input type="color" id="hiddenColor" hidden>

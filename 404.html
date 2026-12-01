@@ -10,7 +10,8 @@
   var rest = p.slice(base.length);
   var target = base;
   try {
-    if (rest.indexOf('excel/') === 0) target = base + 'sheets/?path=' + encodeURIComponent('/' + decodeURIComponent(rest.slice(6)));
+    if (rest.indexOf('sheets/') === 0 && /\.(csv|tsv|xlsx|xls)$/i.test(rest)) target = base + 'sheets/?path=' + encodeURIComponent('/' + decodeURIComponent(rest.slice(7)));
+    else if (rest.indexOf('sheets/') === 0 && /\.md$/i.test(rest)) target = base + '?path=' + encodeURIComponent('/' + decodeURIComponent(rest.slice(7)));
     else if (rest.indexOf('md/') === 0) target = base + '?path=' + encodeURIComponent('/' + decodeURIComponent(rest.slice(3)));
   } catch (e) { /* 路径编码异常时回首页 */ }
   location.replace(target);

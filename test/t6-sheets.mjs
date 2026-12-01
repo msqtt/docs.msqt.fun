@@ -6,7 +6,7 @@ import { connect, sleep } from './cdp.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FIX = path.join(ROOT, 'test', 'fixtures');
 const BASE = 'http://127.0.0.1:8787';
-const urlFor = (p) => BASE + '/excel' + p.split('/').map(encodeURIComponent).join('/');
+const urlFor = (p) => BASE + '/sheets' + p.split('/').map(encodeURIComponent).join('/');
 const mdUrlFor = (p) => BASE + '/md' + p.split('/').map(encodeURIComponent).join('/');
 
 let failures = 0;
@@ -27,9 +27,11 @@ const csvStats = await p.eval(`(() => ({
   a2: document.querySelector('td[data-r="1"][data-c="0"]')?.textContent,
   status: document.querySelector('#statusMsg').textContent,
   tabs: document.querySelectorAll('#sheetTabs button').length,
-  url: location.pathname
+  url: location.pathname,
+  search: location.search
 }))()`);
 check('csv: 标题含文件名', csvStats.title.includes('sales'), csvStats.title);
+check('csv: URL 为 /sheets/{path} 无查询串', csvStats.url.startsWith('/sheets/') && csvStats.url.endsWith('sales.csv') && csvStats.search === '', csvStats.url + csvStats.search);
 check('csv: A2=华东', csvStats.a2 === '华东', csvStats.a2);
 check('csv: 状态显示已打开', csvStats.status.includes('已打开'), csvStats.status);
 check('csv: 单工作表', csvStats.tabs === 1, String(csvStats.tabs));
@@ -92,6 +94,11 @@ check('md: 阅读器仍正常渲染', ok);
 const mdTitle = await p.eval(`document.querySelector('#title-text')?.textContent || document.title`);
 check('md: 标题含示例文档', mdTitle.includes('示例文档'), mdTitle);
 await p.shot('/tmp/xpsheets-5-md.png');
+
+/* 5b. /sheets/{path}.md 别名 → docs 阅读器 */
+await p.goto(BASE + '/sheets' + path.join(ROOT, '示例文档.md').split('/').map(encodeURIComponent).join('/'));
+ok = await p.waitFor(`document.querySelector('#reader') && document.querySelector('#reader').textContent.length > 100`, 20000);
+check('md: /sheets/*.md 别名打开阅读器', ok);
 
 /* 6. 移动端 CSV 深链 */
 await p.viewport(393, 851, true);

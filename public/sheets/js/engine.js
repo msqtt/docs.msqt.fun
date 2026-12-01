@@ -224,7 +224,44 @@ const Engine = (() => {
     return false;
   }
 
+  /* ---------- 日期工具（日期以 YYYY-MM-DD 字符串表示，兼容 Excel 序列号输入） ---------- */
+  const DAY_MS = 86400000;
+  const p2 = n => String(n).padStart(2, '0');
+  function dParse(v) {
+    if (isErr(v)) return null;
+    if (typeof v === 'number') return new Date(Math.round((v - 25569) * DAY_MS));
+    const s = String(v).trim();
+    const m = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(s);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+    const t = Date.parse(s);
+    return isNaN(t) ? null : new Date(t);
+  }
+  const dFmt = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  const dUTC = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  function dNeed(v) { const d = dParse(v); return d || ERR('#VALUE!'); }
+  function textFormat(v, f) {
+    const s = String(f).trim();
+    if (/^0\.0+E\+0$/i.test(s)) { const n = toNum(v); return isErr(n) ? n : n.toExponential(2); }
+    if (/[ydhs]/i.test(s) && !/^[0#.,]/.test(s)) {
+      const d = dParse(v); if (!d) return ERR('#VALUE!');
+      return s.replace(/yyyy/g, d.getFullYear()).replace(/yy/g, p2(d.getFullYear() % 100))
+        .replace(/mm/g, p2(d.getMonth() + 1)).replace(/dd/g, p2(d.getDate()))
+        .replace(/hh/g, p2(d.getHours())).replace(/ss/g, p2(d.getSeconds()))
+        .replace(/m/g, d.getMonth() + 1).replace(/d/g, d.getDate()).replace(/h/g, d.getHours());
+    }
+    const n = toNum(v); if (isErr(n)) return n;
+    const pct = /%$/.test(s);
+    const x = pct ? n * 100 : n;
+    const decM = /\.0+/.exec(s);
+    const dec = decM ? decM[0].length - 1 : 0;
+    let out = /#,##/.test(s) ? thousands(x, dec) : x.toFixed(dec);
+    const cur = /^[¥$€]/.exec(s);
+    if (cur) out = cur[0] + out;
+    return pct ? out + '%' : out;
+  }
+
   /* ---------- 函数库 ---------- */
+  let cellAccess = () => ERR('#REF!');
   const F = {
     SUM: a => { const e = firstErr(a); if (e) return e; const n = nums(a); return isErr(n) ? n : n.reduce((s, x) => s + x, 0); },
     PRODUCT: a => { const n = nums(a); if (isErr(n)) return n; return n.length ? n.reduce((s, x) => s * x, 1) : 0; },
@@ -337,12 +374,384 @@ const Engine = (() => {
     COLUMNS: a => isRange(a[0]) ? (a[0].range[0] || []).length : 1,
     TODAY: () => new Date().toLocaleDateString('sv-SE'),
     NOW: () => new Date().toLocaleString('sv-SE'),
+    /* 逻辑 */
+    XOR: a => { const e = firstErr(a); if (e) return e; const vs = flat(a).filter(v => v !== '' && v != null).map(toBool); const er = vs.find(isErr); if (er) return er; return vs.filter(Boolean).length % 2 === 1; },
+    ISBLANK: a => a[0] === '' || a[0] == null,
+    ISNUMBER: a => typeof a[0] === 'number',
+    ISTEXT: a => typeof a[0] === 'string',
+    ISLOGICAL: a => typeof a[0] === 'boolean',
+    ISERROR: a => isErr(a[0]),
+    ISERR: a => isErr(a[0]) && a[0].err !== '#N/A',
+    ISNA: a => isErr(a[0]) && a[0].err === '#N/A',
+    NA: () => ERR('#N/A'),
+    N: a => { const v = a[0]; return typeof v === 'number' ? v : typeof v === 'boolean' ? (v ? 1 : 0) : 0; },
+    /* 数学 */
+    CEILING: a => { const x = toNum(a[0]), s = toNum(a[1] ?? 1); if (isErr(x)) return x; if (isErr(s)) return s; return s === 0 ? 0 : Math.ceil(x / s) * s; },
+    FLOOR: a => { const x = toNum(a[0]), s = toNum(a[1] ?? 1); if (isErr(x)) return x; if (isErr(s)) return s; return s === 0 ? 0 : Math.floor(x / s) * s; },
+    MROUND: a => { const x = toNum(a[0]), s = toNum(a[1]); if (isErr(x)) return x; if (isErr(s)) return s; return s === 0 ? 0 : Math.round(x / s) * s; },
+    SIGN: a => { const x = toNum(a[0]); return isErr(x) ? x : Math.sign(x); },
+    TRUNC: a => { const x = toNum(a[0]), d = toNum(a[1] ?? 0); if (isErr(x)) return x; const p = 10 ** Math.trunc(isErr(d) ? 0 : d); return Math.trunc(x * p) / p; },
+    QUOTIENT: a => { const x = toNum(a[0]), y = toNum(a[1]); if (isErr(x)) return x; if (isErr(y)) return y; return y === 0 ? ERR('#DIV/0!') : Math.trunc(x / y); },
+    EVEN: a => { const x = toNum(a[0]); return isErr(x) ? x : Math.sign(x) * Math.ceil(Math.abs(x) / 2) * 2; },
+    ODD: a => { const x = toNum(a[0]); return isErr(x) ? x : (x < 0 ? -1 : 1) * (Math.ceil((Math.abs(x) - 1) / 2) * 2 + 1); },
+    FACT: a => { const n = toNum(a[0]); if (isErr(n)) return n; if (n < 0 || n > 170) return ERR('#NUM!'); let r = 1; for (let i = 2; i <= Math.trunc(n); i++) r *= i; return r; },
+    GCD: a => { const n = nums(a); if (isErr(n)) return n; const g2 = (x, y) => { x = Math.abs(Math.trunc(x)); y = Math.abs(Math.trunc(y)); while (y) { const t = y; y = x % y; x = t; } return x; }; return n.length ? n.reduce(g2) : 0; },
+    LCM: a => { const n = nums(a); if (isErr(n)) return n; const g2 = (x, y) => { x = Math.abs(Math.trunc(x)); y = Math.abs(Math.trunc(y)); while (y) { const t = y; y = x % y; x = t; } return x; }; return n.length ? n.reduce((x, y) => Math.abs(Math.trunc(x) * Math.trunc(y)) / (g2(x, y) || 1)) : 0; },
+    COMBIN: a => { const n = toNum(a[0]), k = toNum(a[1]); if (isErr(n)) return n; if (isErr(k)) return k; if (k < 0 || n < k) return ERR('#NUM!'); const f = F.FACT([n]), g = F.FACT([k]), h = F.FACT([n - k]); return isErr(f) ? f : isErr(g) ? g : isErr(h) ? h : f / (g * h); },
+    SUMSQ: a => { const n = nums(a); if (isErr(n)) return n; return n.reduce((s, x) => s + x * x, 0); },
+    SUMPRODUCT: a => {
+      const arrs = a.map(x => isRange(x) ? flat([x]) : [x]);
+      const len = Math.max(...arrs.map(x => x.length));
+      let s = 0;
+      for (let i = 0; i < len; i++) { let p = 1; for (const ar of arrs) { const v = ar[i]; p *= typeof v === 'number' ? v : 0; } s += p; }
+      return s;
+    },
+    DEGREES: a => { const x = toNum(a[0]); return isErr(x) ? x : x * 180 / Math.PI; },
+    RADIANS: a => { const x = toNum(a[0]); return isErr(x) ? x : x * Math.PI / 180; },
+    ASIN: a => { const x = toNum(a[0]); if (isErr(x)) return x; return Math.abs(x) > 1 ? ERR('#NUM!') : Math.asin(x); },
+    ACOS: a => { const x = toNum(a[0]); if (isErr(x)) return x; return Math.abs(x) > 1 ? ERR('#NUM!') : Math.acos(x); },
+    ATAN: a => { const x = toNum(a[0]); return isErr(x) ? x : Math.atan(x); },
+    ATAN2: a => { const x = toNum(a[0]), y = toNum(a[1]); if (isErr(x)) return x; if (isErr(y)) return y; return x === 0 && y === 0 ? ERR('#DIV/0!') : Math.atan2(y, x); },
+    SINH: a => { const x = toNum(a[0]); return isErr(x) ? x : Math.sinh(x); },
+    COSH: a => { const x = toNum(a[0]); return isErr(x) ? x : Math.cosh(x); },
+    TANH: a => { const x = toNum(a[0]); return isErr(x) ? x : Math.tanh(x); },
+    LOG2: a => F.LOG([a[0], 2]),
+    /* 统计 */
+    LARGE: a => { const n = nums([a[0]]); if (isErr(n)) return n; const k = toNum(a[1]); if (isErr(k)) return k; if (k < 1 || k > n.length) return ERR('#NUM!'); return n.sort((x, y) => y - x)[Math.trunc(k) - 1]; },
+    SMALL: a => { const n = nums([a[0]]); if (isErr(n)) return n; const k = toNum(a[1]); if (isErr(k)) return k; if (k < 1 || k > n.length) return ERR('#NUM!'); return n.sort((x, y) => x - y)[Math.trunc(k) - 1]; },
+    PERCENTILE: a => {
+      const n = nums([a[0]]); if (isErr(n)) return n;
+      const k = toNum(a[1]); if (isErr(k)) return k;
+      if (!n.length || k < 0 || k > 1) return ERR('#NUM!');
+      n.sort((x, y) => x - y);
+      const pos = k * (n.length - 1), lo = Math.floor(pos);
+      return n[lo] + (n[Math.min(lo + 1, n.length - 1)] - n[lo]) * (pos - lo);
+    },
+    QUARTILE: a => { const q = toNum(a[1]); if (isErr(q)) return q; if (q < 0 || q > 4) return ERR('#NUM!'); return F.PERCENTILE([a[0], q / 4]); },
+    MODE: a => { const n = nums(a); if (isErr(n)) return n; const cnt = new Map(); n.forEach(x => cnt.set(x, (cnt.get(x) || 0) + 1)); let best = null, bc = 1; for (const [v, c] of cnt) if (c > bc) { bc = c; best = v; } return best === null ? ERR('#N/A') : best; },
+    RANK: a => { const x = toNum(a[0]); if (isErr(x)) return x; const n = nums([a[1]]); if (isErr(n)) return n; const ord = a[2] !== undefined ? toNum(a[2]) : 0; if (isErr(ord)) return ord; return 1 + n.filter(v => ord ? v < x : v > x).length; },
+    GEOMEAN: a => { const n = nums(a); if (isErr(n)) return n; if (!n.length || n.some(x => x <= 0)) return ERR('#NUM!'); return Math.exp(n.reduce((s, x) => s + Math.log(x), 0) / n.length); },
+    HARMEAN: a => { const n = nums(a); if (isErr(n)) return n; if (!n.length || n.some(x => x <= 0)) return ERR('#NUM!'); return n.length / n.reduce((s, x) => s + 1 / x, 0); },
+    AVEDEV: a => { const n = nums(a); if (isErr(n)) return n; if (!n.length) return ERR('#NUM!'); const m = n.reduce((s, x) => s + x, 0) / n.length; return n.reduce((s, x) => s + Math.abs(x - m), 0) / n.length; },
+    CORREL: a => {
+      const x = nums([a[0]]), y = nums([a[1]]);
+      if (isErr(x)) return x; if (isErr(y)) return y;
+      if (x.length !== y.length || x.length < 2) return ERR('#N/A');
+      const mx = x.reduce((s, v) => s + v, 0) / x.length, my = y.reduce((s, v) => s + v, 0) / y.length;
+      let sxy = 0, sxx = 0, syy = 0;
+      for (let i = 0; i < x.length; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; syy += (y[i] - my) ** 2; }
+      return sxx && syy ? sxy / Math.sqrt(sxx * syy) : ERR('#DIV/0!');
+    },
+    SLOPE: a => {
+      const y = nums([a[0]]), x = nums([a[1]]);
+      if (isErr(y)) return y; if (isErr(x)) return x;
+      if (x.length !== y.length || x.length < 2) return ERR('#N/A');
+      const mx = x.reduce((s, v) => s + v, 0) / x.length, my = y.reduce((s, v) => s + v, 0) / y.length;
+      let sxy = 0, sxx = 0;
+      for (let i = 0; i < x.length; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; }
+      return sxx ? sxy / sxx : ERR('#DIV/0!');
+    },
+    INTERCEPT: a => {
+      const y = nums([a[0]]), x = nums([a[1]]);
+      if (isErr(y)) return y; if (isErr(x)) return x;
+      if (x.length !== y.length || x.length < 2) return ERR('#N/A');
+      const b = F.SLOPE([a[0], a[1]]); if (isErr(b)) return b;
+      const mx = x.reduce((s, v) => s + v, 0) / x.length, my = y.reduce((s, v) => s + v, 0) / y.length;
+      return my - b * mx;
+    },
+    FORECAST: a => {
+      const x = toNum(a[0]); if (isErr(x)) return x;
+      const b = F.SLOPE([a[1], a[2]]); if (isErr(b)) return b;
+      const c = F.INTERCEPT([a[1], a[2]]); if (isErr(c)) return c;
+      return c + b * x;
+    },
+    COUNTIFS: a => {
+      if (!a.length || a.length % 2) return ERR('#VALUE!');
+      const groups = [];
+      for (let i = 0; i < a.length; i += 2) { if (!isRange(a[i])) return ERR('#VALUE!'); groups.push(flat([a[i]])); }
+      let n = 0;
+      for (let i = 0; i < groups[0].length; i++) if (groups.every((g, gi) => matchCriteria(g[i], a[gi * 2 + 1]))) n++;
+      return n;
+    },
+    SUMIFS: a => {
+      if (!isRange(a[0]) || (a.length - 1) % 2) return ERR('#VALUE!');
+      const sum = flat([a[0]]), groups = [];
+      for (let i = 1; i < a.length; i += 2) { if (!isRange(a[i])) return ERR('#VALUE!'); groups.push({ cells: flat([a[i]]), crit: a[i + 1] }); }
+      let s = 0;
+      for (let i = 0; i < sum.length; i++) if (groups.every(g => matchCriteria(g.cells[i], g.crit))) { const v = sum[i]; if (typeof v === 'number') s += v; }
+      return s;
+    },
+    AVERAGEIFS: a => {
+      if (!isRange(a[0]) || (a.length - 1) % 2) return ERR('#VALUE!');
+      const sum = flat([a[0]]), groups = [];
+      for (let i = 1; i < a.length; i += 2) { if (!isRange(a[i])) return ERR('#VALUE!'); groups.push({ cells: flat([a[i]]), crit: a[i + 1] }); }
+      let s = 0, n = 0;
+      for (let i = 0; i < sum.length; i++) if (groups.every(g => matchCriteria(g.cells[i], g.crit))) { const v = sum[i]; if (typeof v === 'number') { s += v; n++; } }
+      return n ? s / n : ERR('#DIV/0!');
+    },
+    /* 文本 */
+    TEXT: a => { const v = a[0], f = toStr(a[1]); if (isErr(v)) return v; if (isErr(f)) return f; return textFormat(v, f); },
+    VALUE: a => { const s = toStr(a[0]); if (isErr(s)) return s; const t = s.replace(/[¥$€,]/g, '').trim(); const n = Number(t); return t !== '' && !isNaN(n) ? n : ERR('#VALUE!'); },
+    SEARCH: a => { const f = toStr(a[0]), s = toStr(a[1]); if (isErr(f)) return f; if (isErr(s)) return s; const st = toNum(a[2] ?? 1); const i = s.toLowerCase().indexOf(f.toLowerCase(), Math.max(0, (isErr(st) ? 1 : st) - 1)); return i < 0 ? ERR('#VALUE!') : i + 1; },
+    REPLACE: a => { const s = toStr(a[0]), st = toNum(a[1]), n = toNum(a[2]), nw = toStr(a[3]); if (isErr(s)) return s; if (isErr(st)) return st; if (isErr(n)) return n; if (isErr(nw)) return nw; return s.slice(0, Math.max(0, st - 1)) + nw + s.slice(Math.max(0, st - 1) + Math.max(0, n)); },
+    EXACT: a => { const x = toStr(a[0]), y = toStr(a[1]); if (isErr(x)) return x; if (isErr(y)) return y; return x === y; },
+    PROPER: a => { const s = toStr(a[0]); return isErr(s) ? s : s.replace(/\w\S*/g, t => t[0].toUpperCase() + t.slice(1).toLowerCase()); },
+    CLEAN: a => { const s = toStr(a[0]); return isErr(s) ? s : s.replace(/[\x00-\x1f]/g, ''); },
+    CHAR: a => { const n = toNum(a[0]); if (isErr(n)) return n; return n < 1 || n > 65535 ? ERR('#VALUE!') : String.fromCharCode(Math.trunc(n)); },
+    CODE: a => { const s = toStr(a[0]); return isErr(s) ? s : s.length ? s.charCodeAt(0) : ERR('#VALUE!'); },
+    TEXTJOIN: a => {
+      const sep = toStr(a[0]); if (isErr(sep)) return sep;
+      const skip = toBool(a[1]); if (isErr(skip)) return skip;
+      const vals = flat(a.slice(2));
+      const er = vals.find(isErr); if (er) return er;
+      return vals.map(toStr).filter(x => !skip || x !== '').join(sep);
+    },
+    FIXED: a => { const x = toNum(a[0]), d = toNum(a[1] ?? 2); if (isErr(x)) return x; const noC = a[2] !== undefined ? toBool(a[2]) : false; const dec = Math.trunc(isErr(d) ? 2 : d); return noC ? x.toFixed(dec) : thousands(x, dec); },
+    /* 查找引用 */
+    HLOOKUP: a => {
+      if (!isRange(a[1])) return ERR('#VALUE!');
+      const key = a[0], rows = a[1].range, ri = toNum(a[2]);
+      if (isErr(ri)) return ri;
+      const approx = a[3] !== undefined ? toBool(a[3]) : true;
+      if (isErr(approx)) return approx;
+      if (ri < 1 || ri > rows.length) return ERR('#REF!');
+      const head = rows[0] || [];
+      if (!approx) {
+        for (let c = 0; c < head.length; c++) if (matchCriteria(head[c], key)) return rows[ri - 1][c];
+        return ERR('#N/A');
+      }
+      let best = -1;
+      for (let c = 0; c < head.length; c++) {
+        const v = head[c];
+        const le = typeof key === 'number' && typeof v === 'number' ? v <= key : toStr(v).toLowerCase() <= toStr(key).toLowerCase();
+        if (le) best = c; else break;
+      }
+      return best < 0 ? ERR('#N/A') : rows[ri - 1][best];
+    },
+    XLOOKUP: a => {
+      if (!isRange(a[1]) || !isRange(a[2])) return ERR('#VALUE!');
+      const look = flat([a[1]]), ret = flat([a[2]]);
+      const i = look.findIndex(v => matchCriteria(v, a[0]));
+      if (i < 0) return a[3] !== undefined ? a[3] : ERR('#N/A');
+      return ret[i];
+    },
+    OFFSET: a => {
+      if (!isRange(a[0])) return ERR('#VALUE!');
+      const dr = toNum(a[1]), dc = toNum(a[2]);
+      if (isErr(dr)) return dr; if (isErr(dc)) return dc;
+      const h = a[3] !== undefined ? toNum(a[3]) : a[0].range.length;
+      const w = a[4] !== undefined ? toNum(a[4]) : (a[0].range[0] || []).length;
+      if (isErr(h)) return h; if (isErr(w)) return w;
+      if (h < 1 || w < 1) return ERR('#REF!');
+      const r0 = a[0].r0 + Math.trunc(dr), c0 = a[0].c0 + Math.trunc(dc);
+      if (r0 < 0 || c0 < 0) return ERR('#REF!');
+      return { range: Array.from({ length: Math.trunc(h) }, (_, r) => Array.from({ length: Math.trunc(w) }, (_, c) => cellAccess(a[0].si, r0 + r, c0 + c))), r0, c0, si: a[0].si };
+    },
+    TRANSPOSE: a => {
+      if (!isRange(a[0])) return ERR('#VALUE!');
+      const rows = a[0].range;
+      const out = (rows[0] || []).map((_, c) => rows.map(row => row[c]));
+      return { range: out, r0: a[0].c0, c0: a[0].r0, si: a[0].si };
+    },
+    ROW: a => isRange(a[0]) ? a[0].r0 + 1 : ERR('#VALUE!'),
+    COLUMN: a => isRange(a[0]) ? a[0].c0 + 1 : ERR('#VALUE!'),
+    /* 日期时间 */
+    DATE: a => { const y = toNum(a[0]), m = toNum(a[1]), d = toNum(a[2]); if (isErr(y)) return y; if (isErr(m)) return m; if (isErr(d)) return d; return dFmt(new Date(Math.trunc(y), Math.trunc(m) - 1, Math.trunc(d))); },
+    YEAR: a => { const d = dNeed(a[0]); return isErr(d) ? d : d.getFullYear(); },
+    MONTH: a => { const d = dNeed(a[0]); return isErr(d) ? d : d.getMonth() + 1; },
+    DAY: a => { const d = dNeed(a[0]); return isErr(d) ? d : d.getDate(); },
+    HOUR: a => { const d = dNeed(a[0]); return isErr(d) ? d : d.getHours(); },
+    MINUTE: a => { const d = dNeed(a[0]); return isErr(d) ? d : d.getMinutes(); },
+    SECOND: a => { const d = dNeed(a[0]); return isErr(d) ? d : d.getSeconds(); },
+    WEEKDAY: a => { const d = dNeed(a[0]); if (isErr(d)) return d; const t = a[1] !== undefined ? toNum(a[1]) : 1; if (isErr(t)) return t; const w = d.getDay(); return t === 2 ? (w + 6) % 7 + 1 : t === 3 ? (w + 6) % 7 : w + 1; },
+    DAYS: a => { const e = dNeed(a[0]), s = dNeed(a[1]); if (isErr(e)) return e; if (isErr(s)) return s; return Math.round((dUTC(e) - dUTC(s)) / DAY_MS); },
+    DATEDIF: a => {
+      const s = dNeed(a[0]), e = dNeed(a[1]);
+      if (isErr(s)) return s; if (isErr(e)) return e;
+      if (e < s) return ERR('#NUM!');
+      const u = toStr(a[2]).toLowerCase();
+      let y = e.getFullYear() - s.getFullYear(), m = e.getMonth() - s.getMonth(), d = e.getDate() - s.getDate();
+      if (d < 0) { m--; d += new Date(e.getFullYear(), e.getMonth(), 0).getDate(); }
+      if (m < 0) { y--; m += 12; }
+      switch (u) {
+        case 'y': return y;
+        case 'm': return y * 12 + m;
+        case 'd': return Math.round((dUTC(e) - dUTC(s)) / DAY_MS);
+        case 'ym': return m;
+        case 'yd': { const e2 = new Date(s.getFullYear(), e.getMonth(), e.getDate()); if (e2 < s) e2.setFullYear(s.getFullYear() + 1); return Math.round((dUTC(e2) - dUTC(s)) / DAY_MS); }
+        case 'md': return d;
+        default: return ERR('#NUM!');
+      }
+    },
+    EDATE: a => { const d = dNeed(a[0]), m = toNum(a[1]); if (isErr(d)) return d; if (isErr(m)) return m; const t = new Date(d.getFullYear(), d.getMonth() + Math.trunc(m), 1); const day = Math.min(d.getDate(), new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate()); return dFmt(new Date(t.getFullYear(), t.getMonth(), day)); },
+    EOMONTH: a => { const d = dNeed(a[0]), m = toNum(a[1]); if (isErr(d)) return d; if (isErr(m)) return m; return dFmt(new Date(d.getFullYear(), d.getMonth() + Math.trunc(m) + 1, 0)); },
+    DATEVALUE: a => { const d = dNeed(a[0]); return isErr(d) ? d : dFmt(d); },
+    TIME: a => { const h = toNum(a[0]), m = toNum(a[1]), s = toNum(a[2]); if (isErr(h)) return h; if (isErr(m)) return m; if (isErr(s)) return s; return p2(Math.trunc(h) % 24) + ':' + p2(Math.trunc(m)) + ':' + p2(Math.trunc(s)); },
+    /* 财务 */
+    PMT: a => { const r = toNum(a[0]), n = toNum(a[1]), pv = toNum(a[2]); if (isErr(r)) return r; if (isErr(n)) return n; if (isErr(pv)) return pv; if (!n) return ERR('#NUM!'); return r === 0 ? -pv / n : -(pv * r) / (1 - (1 + r) ** -n); },
+    FV: a => { const r = toNum(a[0]), n = toNum(a[1]), pmt = toNum(a[2]), pv = toNum(a[3] ?? 0); if (isErr(r)) return r; if (isErr(n)) return n; if (isErr(pmt)) return pmt; if (isErr(pv)) return pv; return r === 0 ? -(pv + pmt * n) : -(pv * (1 + r) ** n + pmt * (((1 + r) ** n - 1) / r)); },
+    PV: a => { const r = toNum(a[0]), n = toNum(a[1]), pmt = toNum(a[2]); if (isErr(r)) return r; if (isErr(n)) return n; if (isErr(pmt)) return pmt; return r === 0 ? -pmt * n : -pmt * (1 - (1 + r) ** -n) / r; },
+    NPV: a => { const r = toNum(a[0]); if (isErr(r)) return r; const n = nums(a.slice(1)); if (isErr(n)) return n; return n.reduce((s, x, i) => s + x / (1 + r) ** (i + 1), 0); },
+  };
+
+  /* ---------- 函数元数据（补全 / 用法提示 / 函数向导共用） ---------- */
+  const FN_META = {
+    SUM: ['SUM(数1, [数2], …)', '求和', '数学'],
+    PRODUCT: ['PRODUCT(数1, [数2], …)', '乘积', '数学'],
+    AVERAGE: ['AVERAGE(数1, [数2], …)', '算术平均值', '统计'],
+    MIN: ['MIN(数1, [数2], …)', '最小值', '统计'],
+    MAX: ['MAX(数1, [数2], …)', '最大值', '统计'],
+    COUNT: ['COUNT(值1, [值2], …)', '数值单元格个数', '统计'],
+    COUNTA: ['COUNTA(值1, [值2], …)', '非空单元格个数', '统计'],
+    COUNTBLANK: ['COUNTBLANK(区域)', '空单元格个数', '统计'],
+    MEDIAN: ['MEDIAN(数1, [数2], …)', '中位数', '统计'],
+    STDEV: ['STDEV(数1, [数2], …)', '样本标准差', '统计'],
+    STDEVP: ['STDEVP(数1, [数2], …)', '总体标准差', '统计'],
+    VAR: ['VAR(数1, [数2], …)', '样本方差', '统计'],
+    VARP: ['VARP(数1, [数2], …)', '总体方差', '统计'],
+    LARGE: ['LARGE(区域, k)', '第 k 个最大值', '统计'],
+    SMALL: ['SMALL(区域, k)', '第 k 个最小值', '统计'],
+    PERCENTILE: ['PERCENTILE(区域, k)', '第 k 百分位数（0~1）', '统计'],
+    QUARTILE: ['QUARTILE(区域,  quart)', '四分位数（0~4）', '统计'],
+    MODE: ['MODE(数1, [数2], …)', '出现次数最多的值', '统计'],
+    RANK: ['RANK(数, 区域, [顺序])', '排名；顺序 0 降序（默认）、1 升序', '统计'],
+    GEOMEAN: ['GEOMEAN(数1, [数2], …)', '几何平均值', '统计'],
+    HARMEAN: ['HARMEAN(数1, [数2], …)', '调和平均值', '统计'],
+    AVEDEV: ['AVEDEV(数1, [数2], …)', '平均绝对偏差', '统计'],
+    CORREL: ['CORREL(区域1, 区域2)', '相关系数', '统计'],
+    SLOPE: ['SLOPE(y区域, x区域)', '线性回归斜率', '统计'],
+    INTERCEPT: ['INTERCEPT(y区域, x区域)', '线性回归截距', '统计'],
+    FORECAST: ['FORECAST(x, y区域, x区域)', '按线性回归预测 y 值', '统计'],
+    COUNTIF: ['COUNTIF(区域, 条件)', '条件计数；条件如 ">100"、"华东"、"*鼠*"', '统计'],
+    COUNTIFS: ['COUNTIFS(区域1, 条件1, [区域2, 条件2], …)', '多条件计数', '统计'],
+    SUMIF: ['SUMIF(区域, 条件, [求和区域])', '条件求和', '数学'],
+    SUMIFS: ['SUMIFS(求和区域, 区域1, 条件1, …)', '多条件求和', '数学'],
+    AVERAGEIF: ['AVERAGEIF(区域, 条件, [均值区域])', '条件平均', '统计'],
+    AVERAGEIFS: ['AVERAGEIFS(均值区域, 区域1, 条件1, …)', '多条件平均', '统计'],
+    ROUND: ['ROUND(数, 位数)', '四舍五入', '数学'],
+    ROUNDUP: ['ROUNDUP(数, 位数)', '向上舍入', '数学'],
+    ROUNDDOWN: ['ROUNDDOWN(数, 位数)', '向下舍入', '数学'],
+    CEILING: ['CEILING(数, 基数)', '向上舍入到基数倍数', '数学'],
+    FLOOR: ['FLOOR(数, 基数)', '向下舍入到基数倍数', '数学'],
+    MROUND: ['MROUND(数, 基数)', '四舍五入到基数倍数', '数学'],
+    INT: ['INT(数)', '向下取整', '数学'],
+    TRUNC: ['TRUNC(数, [位数])', '截断小数', '数学'],
+    ABS: ['ABS(数)', '绝对值', '数学'],
+    SIGN: ['SIGN(数)', '符号：1 / 0 / -1', '数学'],
+    SQRT: ['SQRT(数)', '平方根', '数学'],
+    POWER: ['POWER(底, 指数)', '幂', '数学'],
+    MOD: ['MOD(被除数, 除数)', '余数', '数学'],
+    QUOTIENT: ['QUOTIENT(被除数, 除数)', '商的整数部分', '数学'],
+    EVEN: ['EVEN(数)', '向上舍入到偶数', '数学'],
+    ODD: ['ODD(数)', '向上舍入到奇数', '数学'],
+    FACT: ['FACT(数)', '阶乘', '数学'],
+    GCD: ['GCD(数1, [数2], …)', '最大公约数', '数学'],
+    LCM: ['LCM(数1, [数2], …)', '最小公倍数', '数学'],
+    COMBIN: ['COMBIN(总数, 选取数)', '组合数', '数学'],
+    SUMSQ: ['SUMSQ(数1, [数2], …)', '平方和', '数学'],
+    SUMPRODUCT: ['SUMPRODUCT(区域1, [区域2], …)', '对应元素乘积之和', '数学'],
+    EXP: ['EXP(数)', 'e 的幂', '数学'],
+    LN: ['LN(数)', '自然对数', '数学'],
+    LOG: ['LOG(数, [底])', '对数（默认底 10）', '数学'],
+    LOG10: ['LOG10(数)', '常用对数', '数学'],
+    LOG2: ['LOG2(数)', '以 2 为底对数', '数学'],
+    SIN: ['SIN(弧度)', '正弦', '数学'],
+    COS: ['COS(弧度)', '余弦', '数学'],
+    TAN: ['TAN(弧度)', '正切', '数学'],
+    ASIN: ['ASIN(数)', '反正弦（弧度）', '数学'],
+    ACOS: ['ACOS(数)', '反余弦（弧度）', '数学'],
+    ATAN: ['ATAN(数)', '反正切（弧度）', '数学'],
+    ATAN2: ['ATAN2(x, y)', '坐标方位角（弧度）', '数学'],
+    SINH: ['SINH(数)', '双曲正弦', '数学'],
+    COSH: ['COSH(数)', '双曲余弦', '数学'],
+    TANH: ['TANH(数)', '双曲正切', '数学'],
+    DEGREES: ['DEGREES(弧度)', '弧度转角度', '数学'],
+    RADIANS: ['RADIANS(角度)', '角度转弧度', '数学'],
+    PI: ['PI()', '圆周率', '数学'],
+    RAND: ['RAND()', '0~1 随机数', '数学'],
+    RANDBETWEEN: ['RANDBETWEEN(下界, 上界)', '随机整数', '数学'],
+    IF: ['IF(条件, 真值, [假值])', '条件判断', '逻辑'],
+    IFERROR: ['IFERROR(值, 出错时的值)', '任意错误兜底', '逻辑'],
+    IFNA: ['IFNA(值, 出错时的值)', '仅 #N/A 兜底', '逻辑'],
+    IFS: ['IFS(条件1, 值1, [条件2, 值2], …)', '多条件依次判断', '逻辑'],
+    SWITCH: ['SWITCH(表达式, 值1, 结果1, …, [默认])', '按匹配值分支', '逻辑'],
+    AND: ['AND(逻辑1, [逻辑2], …)', '全部为真', '逻辑'],
+    OR: ['OR(逻辑1, [逻辑2], …)', '任一为真', '逻辑'],
+    XOR: ['XOR(逻辑1, [逻辑2], …)', '奇数个为真', '逻辑'],
+    NOT: ['NOT(逻辑值)', '取反', '逻辑'],
+    TRUE: ['TRUE()', '逻辑真', '逻辑'],
+    FALSE: ['FALSE()', '逻辑假', '逻辑'],
+    ISBLANK: ['ISBLANK(值)', '是否为空', '信息'],
+    ISNUMBER: ['ISNUMBER(值)', '是否数值', '信息'],
+    ISTEXT: ['ISTEXT(值)', '是否文本', '信息'],
+    ISLOGICAL: ['ISLOGICAL(值)', '是否逻辑值', '信息'],
+    ISERROR: ['ISERROR(值)', '是否任意错误', '信息'],
+    ISERR: ['ISERR(值)', '是否除 #N/A 外的错误', '信息'],
+    ISNA: ['ISNA(值)', '是否 #N/A', '信息'],
+    NA: ['NA()', '返回 #N/A', '信息'],
+    N: ['N(值)', '转为数值', '信息'],
+    CONCATENATE: ['CONCATENATE(文本1, [文本2], …)', '连接文本', '文本'],
+    CONCAT: ['CONCAT(文本1, [文本2], …)', '连接文本', '文本'],
+    TEXTJOIN: ['TEXTJOIN(分隔符, 忽略空, 文本1, …)', '按分隔符连接文本', '文本'],
+    LEN: ['LEN(文本)', '字符长度', '文本'],
+    LEFT: ['LEFT(文本, [n])', '左侧子串', '文本'],
+    RIGHT: ['RIGHT(文本, [n])', '右侧子串', '文本'],
+    MID: ['MID(文本, 起点, n)', '中间子串', '文本'],
+    UPPER: ['UPPER(文本)', '转大写', '文本'],
+    LOWER: ['LOWER(文本)', '转小写', '文本'],
+    PROPER: ['PROPER(文本)', '单词首字母大写', '文本'],
+    TRIM: ['TRIM(文本)', '去多余空格', '文本'],
+    CLEAN: ['CLEAN(文本)', '去控制字符', '文本'],
+    REPT: ['REPT(文本, n)', '重复文本', '文本'],
+    FIND: ['FIND(子串, 文本, [起点])', '区分大小写查找位置', '文本'],
+    SEARCH: ['SEARCH(子串, 文本, [起点])', '不区分大小写查找位置', '文本'],
+    SUBSTITUTE: ['SUBSTITUTE(文本, 旧, 新)', '替换子串', '文本'],
+    REPLACE: ['REPLACE(文本, 起点, n, 新)', '按位置替换', '文本'],
+    EXACT: ['EXACT(文本1, 文本2)', '区分大小写比较', '文本'],
+    CHAR: ['CHAR(码)', '码转字符', '文本'],
+    CODE: ['CODE(文本)', '首字符编码', '文本'],
+    TEXT: ['TEXT(值, 格式)', '按格式转文本：0.00、#,##0、0%、yyyy-mm-dd', '文本'],
+    VALUE: ['VALUE(文本)', '文本转数值', '文本'],
+    FIXED: ['FIXED(数, [位数], [无千分位])', '舍入为千分位文本', '文本'],
+    VLOOKUP: ['VLOOKUP(查找值, 区域, 列号, [近似])', '纵向查找；近似 FALSE 为精确', '查找'],
+    HLOOKUP: ['HLOOKUP(查找值, 区域, 行号, [近似])', '横向查找', '查找'],
+    XLOOKUP: ['XLOOKUP(查找值, 查找区域, 返回区域, [未找到值])', '精确查找并返回对应值', '查找'],
+    MATCH: ['MATCH(查找值, 区域, [类型])', '位置；类型 0 精确', '查找'],
+    INDEX: ['INDEX(区域, 行, [列])', '按位置取值', '查找'],
+    CHOOSE: ['CHOOSE(序号, 值1, [值2], …)', '按序号选择', '查找'],
+    OFFSET: ['OFFSET(基点, 行移, 列移, [高], [宽])', '偏移引用区域', '查找'],
+    TRANSPOSE: ['TRANSPOSE(区域)', '转置区域', '查找'],
+    ROW: ['ROW(区域)', '区域首行行号', '查找'],
+    COLUMN: ['COLUMN(区域)', '区域首列列号', '查找'],
+    ROWS: ['ROWS(区域)', '行数', '查找'],
+    COLUMNS: ['COLUMNS(区域)', '列数', '查找'],
+    TODAY: ['TODAY()', '今天日期（YYYY-MM-DD）', '日期'],
+    NOW: ['NOW()', '当前日期时间', '日期'],
+    DATE: ['DATE(年, 月, 日)', '组合日期', '日期'],
+    DATEVALUE: ['DATEVALUE(文本)', '文本转日期', '日期'],
+    YEAR: ['YEAR(日期)', '年', '日期'],
+    MONTH: ['MONTH(日期)', '月', '日期'],
+    DAY: ['DAY(日期)', '日', '日期'],
+    HOUR: ['HOUR(时间)', '时', '日期'],
+    MINUTE: ['MINUTE(时间)', '分', '日期'],
+    SECOND: ['SECOND(时间)', '秒', '日期'],
+    TIME: ['TIME(时, 分, 秒)', '组合时间', '日期'],
+    WEEKDAY: ['WEEKDAY(日期, [类型])', '星期；类型 1 周日=1（默认）', '日期'],
+    DAYS: ['DAYS(结束, 开始)', '相差天数', '日期'],
+    DATEDIF: ['DATEDIF(开始, 结束, 单位)', '间隔：y/m/d/ym/yd/md', '日期'],
+    EDATE: ['EDATE(日期, 月数)', '偏移整月后的日期', '日期'],
+    EOMONTH: ['EOMONTH(日期, 月数)', '偏移整月后的月末', '日期'],
+    PMT: ['PMT(利率, 期数, 现值)', '等额本息每期付款', '财务'],
+    FV: ['FV(利率, 期数, 每期付款, [现值])', '终值', '财务'],
+    PV: ['PV(利率, 期数, 每期付款)', '现值', '财务'],
+    NPV: ['NPV(利率, 现金流1, [现金流2], …)', '净现值', '财务'],
   };
 
   /* ---------- 求值 ---------- */
   function computeWorkbook(wb) {
     const cache = new Map();
     const visiting = new Set();
+    cellAccess = (si, r, c) => cellValue(si, r, c);
     const sheetIdx = name => wb.sheets.findIndex(s => s.name.toLowerCase() === String(name).toLowerCase());
 
     function cellValue(si, r, c) {
@@ -383,7 +792,7 @@ const Engine = (() => {
         for (let c = c0; c <= c1; c++) row.push(cellValue(target, r, c));
         rows.push(row);
       }
-      return { range: rows };
+      return { range: rows, r0, c0, si: target };
     }
 
     function evalNode(n, si) {
@@ -430,6 +839,29 @@ const Engine = (() => {
           if (n.name === 'IFERROR') {
             const v = evalNode(n.args[0], si);
             return isErr(v) ? (n.args[1] !== undefined ? evalNode(n.args[1], si) : '') : v;
+          }
+          if (n.name === 'IFNA') {
+            const v = evalNode(n.args[0], si);
+            return isErr(v) && v.err === '#N/A' ? (n.args[1] !== undefined ? evalNode(n.args[1], si) : '') : v;
+          }
+          if (n.name === 'IFS') {
+            for (let i = 0; i + 1 < n.args.length; i += 2) {
+              const c = toBool(evalNode(n.args[i], si));
+              if (isErr(c)) return c;
+              if (c) return evalNode(n.args[i + 1], si);
+            }
+            return ERR('#N/A');
+          }
+          if (n.name === 'SWITCH') {
+            const v = evalNode(n.args[0], si);
+            if (isErr(v)) return v;
+            for (let i = 1; i + 1 < n.args.length; i += 2) {
+              const c = evalNode(n.args[i], si);
+              if (isErr(c)) return c;
+              const eq = typeof v === 'number' && typeof c === 'number' ? v === c : toStr(v) === toStr(c);
+              if (eq) return evalNode(n.args[i + 1], si);
+            }
+            return n.args.length % 2 === 0 ? evalNode(n.args[n.args.length - 1], si) : ERR('#N/A');
           }
           const fn = F[n.name];
           if (!fn) return ERR('#NAME?');
@@ -507,6 +939,6 @@ const Engine = (() => {
     });
   }
 
-  return { colName, colIndex, refName, parseRef, computeWorkbook, formatValue, fmtGeneral, adjustFormula, shiftFormula, isErr, isRange, ERR, F };
+  return { colName, colIndex, refName, parseRef, computeWorkbook, formatValue, fmtGeneral, adjustFormula, shiftFormula, isErr, isRange, ERR, F, FN_META };
 })();
 if (typeof module !== 'undefined') module.exports = Engine;

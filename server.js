@@ -334,10 +334,14 @@ const server = http.createServer(async (req, res) => {
 
     if (await serveStatic(req, res, pathname)) return;
 
-    // SPA: /excel/{local path} serves the sheets shell; /md/{local path} and others serve the docs shell
-    if (pathname.startsWith('/excel/')) {
+    // SPA: /sheets/{path}.csv|xlsx serves the sheets shell; /sheets/{path}.md、/md/{path} and others serve the docs shell
+    if (pathname.startsWith('/sheets/') && SHEET_EXT.has(path.extname(pathname).toLowerCase())) {
       if (await serveShell(req, res, '/sheets/index.html', '/sheets/')) return;
       res.writeHead(500); return res.end('sheets index.html missing');
+    }
+    if (pathname.startsWith('/sheets/') && pathname.toLowerCase().endsWith('.md')) {
+      const servedMd = await serveShell(req, res, '/index.html', '/');
+      if (servedMd) return;
     }
     const served = await serveShell(req, res, '/index.html', '/');
     if (!served) { res.writeHead(500); res.end('index.html missing'); }
@@ -371,6 +375,6 @@ server.listen(PORT, HOST, () => {
   console.log(`文 · 本地 Markdown 阅读器已启动:`);
   console.log(`  本机:   http://${HOST}:${PORT}/`);
   console.log(`  打开文档: http://${HOST}:${PORT}/md/Users/you/notes/README.md`);
-  console.log(`  打开表格: http://${HOST}:${PORT}/excel/Users/you/data/sales.csv`);
+  console.log(`  打开表格: http://${HOST}:${PORT}/sheets/Users/you/data/sales.csv`);
   console.log(`  线上映射: https://md.msqt.fun/md/{本地文件绝对路径}  → 反代到本服务即可`);
 });

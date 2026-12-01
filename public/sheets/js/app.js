@@ -308,6 +308,7 @@
       const fi = $('formulaInput');
       fi.setSelectionRange(fi.value.length, fi.value.length);
     }
+    acUpdate();
     updateToolbar();
   }
   function editorValue() {
@@ -319,6 +320,7 @@
     const v = editorValue();
     const old = cellRaw(r, c);
     editing = null;
+    acHide(); $('fnHint').hidden = true;
     $('cellEditor').hidden = true;
     $('formulaBar').classList.remove('editing');
     if (v !== old) mutate(() => setRaw(r, c, v));
@@ -332,6 +334,7 @@
   function cancelEdit() {
     if (!editing) return;
     editing = null;
+    acHide(); $('fnHint').hidden = true;
     $('cellEditor').hidden = true;
     $('formulaBar').classList.remove('editing');
     $('formulaInput').value = cellRaw(anchor.r, anchor.c);
@@ -363,6 +366,110 @@
     if (!editing) return;
     if (from === $('cellEditor')) $('formulaInput').value = from.value;
     else if (editing.src === 'cell') $('cellEditor').value = from.value;
+  }
+
+  /* ================= 公式补全与用法提示 ================= */
+  const FN_NAMES = Object.keys(E.FN_META).sort();
+  let acItems = [], acIdx = 0, acToken = null;
+  const activeInput = () => editing ? (editing.src === 'cell' ? $('cellEditor') : $('formulaInput')) : null;
+  function acHide() { $('fnSuggest').hidden = true; acItems = []; acToken = null; }
+  function acPlace(el, inp, above) {
+    const r = inp.getBoundingClientRect();
+    el.hidden = false;
+    const w = Math.min(Math.max(r.width, 280), innerWidth - 16);
+    el.style.width = w + 'px';
+    el.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+    const h = el.offsetHeight;
+    let top = above ? r.top - h - 4 : r.bottom + 4;
+    if (top + h > innerHeight - 8) top = r.top - h - 4;
+    if (top < 8) top = Math.min(r.bottom + 4, innerHeight - h - 8);
+    el.style.top = Math.max(8, top) + 'px';
+  }
+  function fnCallBefore(before) {
+    let depth = 0, commas = 0, i = before.length - 1;
+    for (; i >= 0; i--) {
+      const ch = before[i];
+      if (ch === ')') depth++;
+      else if (ch === '(') { if (!depth) break; depth--; }
+      else if (ch === ',' && !depth) commas++;
+    }
+    if (i < 1) return null;
+    const nm = /([A-Za-z_][A-Za-z0-9_.]*)\s*$/.exec(before.slice(0, i));
+    if (!nm) return null;
+    const meta = E.FN_META[nm[1].toUpperCase()];
+    return meta ? { name: nm[1].toUpperCase(), meta, arg: commas } : null;
+  }
+  function acUpdate() {
+    const inp = activeInput();
+    if (!inp) { acHide(); $('fnHint').hidden = true; return; }
+    const v = inp.value, caret = inp.selectionStart || 0;
+    if (!v.startsWith('=')) { acHide(); $('fnHint').hidden = true; return; }
+    const before = v.slice(0, caret);
+    const tm = /([A-Za-z_][A-Za-z0-9_.]*)$/.exec(before);
+    const prevCh = tm ? before[before.length - tm[1].length - 1] : before[before.length - 1];
+    if (tm && (prevCh === undefined || '=(),+-*/^&<>: '.includes(prevCh))) {
+      const tok = tm[1].toUpperCase();
+      acItems = FN_NAMES.filter(n => n.startsWith(tok) && n !== tok).slice(0, 9);
+      if (acToken !== tm[1]) acIdx = 0;
+      acToken = tm[1];
+      if (acIdx >= acItems.length) acIdx = 0;
+    } else { acItems = []; acToken = null; }
+    const box = $('fnSuggest');
+    if (acItems.length) {
+      box.innerHTML = '';
+      acItems.forEach((n, i) => {
+        const row = document.createElement('div');
+        row.className = 'row' + (i === acIdx ? ' active' : '');
+        const b = document.createElement('b'); b.textContent = n;
+        const sp = document.createElement('span'); sp.className = 'sig'; sp.textContent = E.FN_META[n][0];
+        row.append(b, sp);
+        row.addEventListener('pointerdown', ev => { ev.preventDefault(); acAccept(i); });
+        box.appendChild(row);
+      });
+      acPlace(box, inp, false);
+    } else box.hidden = true;
+    const call = fnCallBefore(before);
+    const hint = $('fnHint');
+    if (call) {
+      const params = call.meta[0].slice(call.meta[0].indexOf('(') + 1, -1).split(',').map(x => x.trim());
+      const cur = Math.min(call.arg, params.length - 1);
+      hint.innerHTML = '';
+      const t = document.createElement('div');
+      const nb = document.createElement('b'); nb.textContent = call.name + ' ';
+      t.appendChild(nb);
+      params.forEach((p, i) => {
+        const sp = document.createElement('span');
+        if (i === cur) sp.className = 'cur';
+        sp.textContent = p;
+        t.appendChild(sp);
+        if (i < params.length - 1) t.appendChild(document.createTextNode(', '));
+      });
+      const d = document.createElement('div'); d.className = 'desc'; d.textContent = call.meta[1];
+      hint.append(t, d);
+      acPlace(hint, inp, true);
+    } else hint.hidden = true;
+  }
+  function acAccept(i) {
+    const inp = activeInput();
+    if (!inp || !acToken || !acItems.length) return;
+    const name = acItems[i == null ? acIdx : i];
+    const caret = inp.selectionStart || 0;
+    const start = caret - acToken.length;
+    inp.value = inp.value.slice(0, start) + name + '(' + inp.value.slice(caret);
+    const pos = start + name.length + 1;
+    inp.focus();
+    inp.setSelectionRange(pos, pos);
+    syncEditors(inp);
+    acUpdate();
+  }
+  function acKey(e) {
+    if (!$('fnSuggest').hidden && acItems.length) {
+      if (e.key === 'ArrowDown') { acIdx = (acIdx + 1) % acItems.length; acUpdate(); e.preventDefault(); e.stopPropagation(); return true; }
+      if (e.key === 'ArrowUp') { acIdx = (acIdx + acItems.length - 1) % acItems.length; acUpdate(); e.preventDefault(); e.stopPropagation(); return true; }
+      if (e.key === 'Tab' || e.key === 'Enter') { acAccept(); e.preventDefault(); e.stopPropagation(); return true; }
+      if (e.key === 'Escape') { acHide(); e.preventDefault(); e.stopPropagation(); return true; }
+    }
+    return false;
   }
 
   /* ================= 剪贴板 ================= */
@@ -939,7 +1046,7 @@
     toast('已新建空白工作簿');
   }
 
-  /* ================= 服务器文件（/excel/{path} 深链） ================= */
+  /* ================= 服务器文件（/sheets/{path} 深链） ================= */
   const BASE = location.pathname.match(/^\/docs\.msqt\.fun\//) ? '/docs.msqt.fun/' : '/';
   let STATIC = location.hostname.endsWith('github.io');
   let serverFile = null;
@@ -956,7 +1063,7 @@
     return p;
   }
   function svUrlFor(p) {
-    return STATIC ? BASE + 'sheets/?path=' + encodeURIComponent(p) : BASE + 'excel' + p.split('/').map(encodeURIComponent).join('/');
+    return BASE + 'sheets' + p.split('/').map(encodeURIComponent).join('/');
   }
   function b64ToBytes(b64) {
     const bin = atob(b64);
@@ -1220,9 +1327,10 @@
     }
     return { rect, fields, get, s: wb.sheets[si] };
   }
+  function pvSel(id) { return [...$(id).selectedOptions].map(o => +o.value); }
   function pvFillFields(keep) {
     const f = pvFields();
-    const prev = keep ? { row: $('pvRow').value, col: $('pvCol').value, val: $('pvVal').value } : null;
+    const prev = keep ? { row: pvSel('pvRow'), col: pvSel('pvCol'), val: pvSel('pvVal') } : null;
     ['pvRow', 'pvCol', 'pvVal'].forEach(id => { $(id).innerHTML = ''; });
     if (!f) return;
     f.fields.forEach(fd => {
@@ -1232,32 +1340,37 @@
         $(id).appendChild(o);
       });
     });
-    const none = document.createElement('option');
-    none.value = '-1'; none.textContent = '（无）';
-    $('pvCol').insertBefore(none, $('pvCol').firstChild);
-    $('pvCol').value = '-1';
-    const has = (id, v) => [...$(id).options].some(o => o.value === String(v));
+    const setSel = (id, vals) => { [...$(id).options].forEach(o => { o.selected = vals.includes(+o.value); }); };
     if (prev) {
-      if (has('pvRow', prev.row)) $('pvRow').value = prev.row;
-      if (has('pvCol', prev.col)) $('pvCol').value = prev.col;
-      if (has('pvVal', prev.val)) $('pvVal').value = prev.val;
+      setSel('pvRow', prev.row);
+      setSel('pvCol', prev.col);
+      setSel('pvVal', prev.val);
     } else {
-      $('pvRow').value = String(f.rect.c0);
+      setSel('pvRow', [f.rect.c0]);
       let vc = f.rect.c0;
       for (let c = f.rect.c0; c <= f.rect.c1; c++) if (typeof f.get(f.rect.r0 + 1, c) === 'number') { vc = c; break; }
-      $('pvVal').value = String(vc);
+      setSel('pvVal', [vc]);
+      setSel('pvCol', []);
     }
+    if (!pvSel('pvRow').length) setSel('pvRow', [f.rect.c0]);
+    if (!pvSel('pvVal').length) setSel('pvVal', [f.rect.c0]);
   }
   function pvDef() {
     const f = pvFields();
     if (!f || f.rect.r1 <= f.rect.r0) return null;
     const { rect } = f;
-    const row = +$('pvRow').value, col = +$('pvCol').value, val = +$('pvVal').value;
+    const rows = pvSel('pvRow'), cols = pvSel('pvCol'), vals = pvSel('pvVal');
     const inR = c => c >= rect.c0 && c <= rect.c1;
-    if (!inR(row) || !inR(val) || (col !== -1 && !inR(col))) return null;
-    return { src: f.s.name, r0: rect.r0, c0: rect.c0, r1: rect.r1, c1: rect.c1, row, col, val, agg: $('pvAgg').value, totals: $('pvTotals').checked };
+    if (!rows.length || !vals.length || !rows.every(inR) || !vals.every(inR) || !cols.every(inR)) return null;
+    return { src: f.s.name, r0: rect.r0, c0: rect.c0, r1: rect.r1, c1: rect.c1, rows, cols, vals, agg: $('pvAgg').value, totals: $('pvTotals').checked };
   }
-  function buildPivot(def) {
+  /* 兼容旧版单字段透视定义 */
+  function pvNorm(def) {
+    if (def.rows) return def;
+    return Object.assign({}, def, { rows: [def.row], cols: def.col === -1 || def.col == null ? [] : [def.col], vals: [def.val] });
+  }
+  function buildPivot(def0) {
+    const def = pvNorm(def0);
     const si = wb.sheets.findIndex(s => s.name === def.src);
     if (si < 0) return null;
     const get = computed.sheets[si].get;
@@ -1268,28 +1381,31 @@
       if (y === '' || y == null) return -1;
       return String(x).localeCompare(String(y), 'zh-CN');
     };
+    const cmpTuple = (a, b) => { for (let i = 0; i < Math.max(a.length, b.length); i++) { const c = cmp(a[i], b[i]); if (c) return c; } return 0; };
     const fieldName = c => { const h = get(def.r0, c); return typeof h === 'string' && h !== '' ? h : E.colName(c) + ' 列'; };
+    const keyOf = v => v === '' || v == null ? '（空白）' : (typeof v === 'number' ? v : String(v));
     const rmap = new Map(), cset = new Set();
     let n = 0;
     for (let r = def.r0 + 1; r <= def.r1; r++) {
-      const rv = get(r, def.row);
-      if (rv === '' || rv == null) continue;
+      const rt = def.rows.map(c => keyOf(get(r, c)));
+      const ct = def.cols.map(c => keyOf(get(r, c)));
       n++;
-      const rk = typeof rv === 'number' ? rv : String(rv);
-      const cv = def.col === -1 ? null : get(r, def.col);
-      const ck = def.col === -1 ? '_' : (cv === '' || cv == null ? '（空白）' : (typeof cv === 'number' ? cv : String(cv)));
-      if (def.col !== -1) cset.add(ck);
-      if (!rmap.has(rk)) rmap.set(rk, new Map());
-      const rowM = rmap.get(rk);
-      const a = rowM.get(ck) || { sum: 0, cnt: 0, nonEmpty: 0, min: Infinity, max: -Infinity };
-      const v = get(r, def.val);
-      if (v !== '' && v != null) a.nonEmpty++;
-      if (typeof v === 'number') { a.sum += v; a.cnt++; a.min = Math.min(a.min, v); a.max = Math.max(a.max, v); }
-      rowM.set(ck, a);
+      const rk = JSON.stringify(rt);
+      const ck = def.cols.length ? ct.join(' / ') : '_';
+      if (def.cols.length) cset.add(ck);
+      if (!rmap.has(rk)) rmap.set(rk, { tuple: rt, vals: new Map() });
+      const rowM = rmap.get(rk).vals;
+      let arr = rowM.get(ck);
+      if (!arr) { arr = def.vals.map(() => ({ sum: 0, cnt: 0, nonEmpty: 0, min: Infinity, max: -Infinity })); rowM.set(ck, arr); }
+      def.vals.forEach((vc, vi) => {
+        const v = get(r, vc), a = arr[vi];
+        if (v !== '' && v != null) a.nonEmpty++;
+        if (typeof v === 'number') { a.sum += v; a.cnt++; a.min = Math.min(a.min, v); a.max = Math.max(a.max, v); }
+      });
     }
-    const rowKeys = [...rmap.keys()].sort(cmp);
-    const colKeys = def.col === -1 ? [] : [...cset].sort(cmp);
-    const pick = a => {
+    const rowKeys = [...rmap.keys()].sort((a, b) => cmpTuple(JSON.parse(a), JSON.parse(b)));
+    const colKeys = def.cols.length ? [...cset].sort(cmp) : [];
+    const pick = (a, vi) => {
       if (!a) return null;
       if (def.agg === 'count') return a.nonEmpty;
       if (!a.cnt) return null;
@@ -1299,29 +1415,37 @@
       return a.sum;
     };
     const combine = list => {
-      const t = { sum: 0, cnt: 0, nonEmpty: 0, min: Infinity, max: -Infinity };
-      list.forEach(a => { if (!a) return; t.sum += a.sum; t.cnt += a.cnt; t.nonEmpty += a.nonEmpty; t.min = Math.min(t.min, a.min); t.max = Math.max(t.max, a.max); });
-      return t.cnt || t.nonEmpty ? t : null;
+      const t = def.vals.map(() => ({ sum: 0, cnt: 0, nonEmpty: 0, min: Infinity, max: -Infinity }));
+      list.forEach(arr => { if (!arr) return; arr.forEach((a, vi) => { const x = t[vi]; x.sum += a.sum; x.cnt += a.cnt; x.nonEmpty += a.nonEmpty; x.min = Math.min(x.min, a.min); x.max = Math.max(x.max, a.max); }); });
+      return t.some(x => x.cnt || x.nonEmpty) ? t : null;
     };
-    const hasCol = def.col !== -1;
-    const head = [fieldName(def.row), ...(hasCol ? colKeys.map(String) : [AGG_CN[def.agg] + '项:' + fieldName(def.val)]), ...(def.totals ? ['总计'] : [])];
+    const hasCol = def.cols.length > 0;
+    const multiVal = def.vals.length > 1;
+    const cellsFor = arr => (arr || def.vals.map(() => null)).map((a, vi) => pick(a, vi));
+    const head = [
+      ...def.rows.map(fieldName),
+      ...(hasCol ? colKeys.flatMap(ck => def.vals.map(vc => multiVal ? ck + ' · ' + fieldName(vc) : ck)) : def.vals.map(vc => AGG_CN[def.agg] + '项:' + fieldName(vc))),
+      ...(def.totals && !multiVal ? ['总计'] : []),
+    ];
     const rows = rowKeys.map(rk => {
-      const rowM = rmap.get(rk);
-      const vals = hasCol ? colKeys.map(ck => pick(rowM.get(ck))) : [pick(rowM.get('_'))];
-      return [rk, ...vals, ...(def.totals ? [pick(combine([...rowM.values()]))] : [])];
+      const e = rmap.get(rk);
+      const vals = hasCol ? colKeys.flatMap(ck => cellsFor(e.vals.get(ck))) : cellsFor(e.vals.get('_'));
+      const tot = def.totals && !multiVal ? [pick(combine([...e.vals.values()]), 0)] : [];
+      return [...e.tuple, ...vals, ...tot];
     });
     if (def.totals && rowKeys.length) {
-      const all = combine(rowKeys.flatMap(rk => [...rmap.get(rk).values()]));
-      const vals = hasCol ? colKeys.map(ck => pick(combine(rowKeys.map(rk => rmap.get(rk).get(ck))))) : [pick(all)];
-      rows.push(['总计', ...vals, ...(hasCol ? [pick(all)] : [])]);
+      const allArr = combine(rowKeys.flatMap(rk => [...rmap.get(rk).vals.values()]));
+      const vals = hasCol ? colKeys.flatMap(ck => cellsFor(combine(rowKeys.map(rk => rmap.get(rk).vals.get(ck))))) : cellsFor(allArr);
+      rows.push(['总计', ...def.rows.slice(1).map(() => ''), ...vals, ...(hasCol && !multiVal ? [pick(allArr, 0)] : [])]);
     }
-    return { head, rows, n, hasCol, rowName: fieldName(def.row) };
+    return { head, rows, n, hasCol, multiVal, rowCount: def.rows.length, rowName: def.rows.map(fieldName).join('/') };
   }
-  function pvFmt(def) {
+  function pvFmt(def0) {
+    const def = pvNorm(def0);
     if (def.agg === 'count') return 'int';
     if (def.agg === 'avg') return 'num';
     const s = wb.sheets.find(x => x.name === def.src);
-    if (s) for (let r = def.r0 + 1; r <= def.r1; r++) { const f = s.cells[rn(r, def.val)]?.f; if (f?.fmt) return f.fmt; }
+    if (s) for (const vc of def.vals) for (let r = def.r0 + 1; r <= def.r1; r++) { const f = s.cells[rn(r, vc)]?.f; if (f?.fmt) return f.fmt; }
     return 'num';
   }
   function pvUpdate() {
@@ -1346,7 +1470,7 @@
       if (def.totals && ri === p.rows.length - 1) tr.className = 'total';
       row.forEach((v, ci) => {
         const td = document.createElement('td');
-        if (ci === 0) td.textContent = String(v);
+        if (ci < p.rowCount) td.textContent = String(v);
         else { td.className = 'num'; td.textContent = v == null ? '—' : E.formatValue(v, fmt); }
         tr.appendChild(td);
       });
@@ -1380,17 +1504,17 @@
       const isTotal = row[0] === '总计';
       row.forEach((v, ci) => {
         const f = {};
-        if (ci === 0) { f.b = 1; if (isTotal) f.bg = '#f2f2dc'; }
+        if (ci < p.rowCount) { f.b = 1; if (isTotal) f.bg = '#f2f2dc'; }
         else {
           f.fmt = fmt;
-          const totalCol = p.hasCol && ci === row.length - 1;
+          const totalCol = p.hasCol && !p.multiVal && ci === row.length - 1;
           if (isTotal || totalCol) { f.b = 1; f.bg = '#f2f2dc'; }
         }
         s.cells[rn(ri + 1, ci)] = { v: v == null ? '' : String(v), f };
       });
     });
     s.widths = {};
-    for (let c = 0; c < p.head.length; c++) s.widths[c] = c === 0 ? 110 : 116;
+    for (let c = 0; c < p.head.length; c++) s.widths[c] = c < p.rowCount ? 110 : 116;
     s.rows = Math.max(s.rows, p.rows.length + 2);
     s.cols = Math.max(s.cols, p.head.length + 1);
   }
@@ -1429,33 +1553,14 @@
   }
 
   /* ================= 函数助手 ================= */
-  const FN_DESC = {
-    SUM: 'SUM(区域…) 求和', AVERAGE: 'AVERAGE(区域…) 算术平均值', MIN: 'MIN(区域…) 最小值', MAX: 'MAX(区域…) 最大值',
-    COUNT: 'COUNT(区域…) 数值单元格个数', COUNTA: 'COUNTA(区域…) 非空单元格个数', COUNTBLANK: 'COUNTBLANK(区域…) 空单元格个数',
-    PRODUCT: 'PRODUCT(区域…) 乘积', MEDIAN: 'MEDIAN(区域…) 中位数', STDEV: 'STDEV(区域…) 样本标准差', STDEVP: 'STDEVP(区域…) 总体标准差',
-    VAR: 'VAR(区域…) 样本方差', VARP: 'VARP(区域…) 总体方差',
-    ROUND: 'ROUND(数, 位数) 四舍五入', ROUNDUP: 'ROUNDUP(数, 位数) 向上舍入', ROUNDDOWN: 'ROUNDDOWN(数, 位数) 向下舍入',
-    INT: 'INT(数) 向下取整', ABS: 'ABS(数) 绝对值', SQRT: 'SQRT(数) 平方根', POWER: 'POWER(底, 指数) 幂', MOD: 'MOD(被除数, 除数) 余数',
-    EXP: 'EXP(数) e 的幂', LN: 'LN(数) 自然对数', LOG: 'LOG(数, [底]) 对数', LOG10: 'LOG10(数) 常用对数',
-    SIN: 'SIN(弧度)', COS: 'COS(弧度)', TAN: 'TAN(弧度)', PI: 'PI() 圆周率', RAND: 'RAND() 0~1 随机数', RANDBETWEEN: 'RANDBETWEEN(下界, 上界) 随机整数',
-    IF: 'IF(条件, 真值, 假值) 条件判断', IFERROR: 'IFERROR(值, 出错时的值) 错误兜底',
-    AND: 'AND(…) 全部为真', OR: 'OR(…) 任一为真', NOT: 'NOT(逻辑值) 取反', TRUE: 'TRUE() 逻辑真', FALSE: 'FALSE() 逻辑假',
-    CONCATENATE: 'CONCATENATE(文本…) 连接文本', CONCAT: 'CONCAT(文本…) 连接文本', LEN: 'LEN(文本) 长度',
-    LEFT: 'LEFT(文本, [n]) 左侧子串', RIGHT: 'RIGHT(文本, [n]) 右侧子串', MID: 'MID(文本, 起点, n) 中间子串',
-    UPPER: 'UPPER(文本) 转大写', LOWER: 'LOWER(文本) 转小写', TRIM: 'TRIM(文本) 去多余空格', REPT: 'REPT(文本, n) 重复',
-    FIND: 'FIND(子串, 文本, [起点]) 区分大小写查找', SUBSTITUTE: 'SUBSTITUTE(文本, 旧, 新) 替换子串',
-    SUMIF: 'SUMIF(区域, 条件, [求和区域]) 条件求和，条件如 ">100"、"华东"',
-    COUNTIF: 'COUNTIF(区域, 条件) 条件计数', AVERAGEIF: 'AVERAGEIF(区域, 条件, [均值区域]) 条件平均',
-    VLOOKUP: 'VLOOKUP(查找值, 区域, 列号, [近似]) 纵向查找', MATCH: 'MATCH(查找值, 区域, [类型]) 位置', INDEX: 'INDEX(区域, 行, [列]) 取值',
-    CHOOSE: 'CHOOSE(序号, 值…) 按序号选择', ROWS: 'ROWS(区域) 行数', COLUMNS: 'COLUMNS(区域) 列数',
-    TODAY: 'TODAY() 今天日期', NOW: 'NOW() 当前日期时间',
-  };
+  const FN_DESC = Object.fromEntries(Object.entries(E.FN_META).map(([k, m]) => [k, m[0] + " " + m[1]]));
+
   const FN_CN = { SUM: '求和', AVERAGE: '平均', MIN: '最小', MAX: '最大', COUNT: '计数', MEDIAN: '中位数', STDEV: '标准差', ROUND: '四舍五入', IF: '条件', SUMIF: '条件求和', COUNTIF: '条件计数', VLOOKUP: '查找', CONCATENATE: '连接文本', TODAY: '今天' };
   function fillFnList(filter) {
     const list = $('fnList');
     list.innerHTML = '';
     const q = (filter || '').toLowerCase();
-    Object.keys(E.F).sort().forEach(name => {
+    Object.keys(E.FN_META).sort().forEach(name => {
       const desc = FN_DESC[name] || name;
       if (q && !name.toLowerCase().includes(q) && !desc.toLowerCase().includes(q) && !(FN_CN[name] || '').includes(q)) return;
       const opt = document.createElement('option');
@@ -1689,8 +1794,9 @@
     $('formulaInput').addEventListener('focus', () => {
       if (!editing) startEdit(anchor.r, anchor.c, undefined, 'bar');
     });
-    $('formulaInput').addEventListener('input', () => syncEditors($('formulaInput')));
+    $('formulaInput').addEventListener('input', () => { syncEditors($('formulaInput')); acUpdate(); });
     $('formulaInput').addEventListener('keydown', e => {
+      if (acKey(e)) return;
       if (e.key === 'Enter') { commitEdit(e.shiftKey ? 'up' : 'down'); e.preventDefault(); }
       else if (e.key === 'Tab') { commitEdit('right'); e.preventDefault(); }
       else if (e.key === 'Escape') { cancelEdit(); e.preventDefault(); }
@@ -1698,8 +1804,9 @@
     });
     $('fbOk').addEventListener('click', () => commitEdit(null));
     $('fbCancel').addEventListener('click', cancelEdit);
-    $('cellEditor').addEventListener('input', () => syncEditors($('cellEditor')));
+    $('cellEditor').addEventListener('input', () => { syncEditors($('cellEditor')); acUpdate(); });
     $('cellEditor').addEventListener('keydown', e => {
+      if (acKey(e)) return;
       if (e.key === 'Enter') { commitEdit(e.shiftKey ? 'up' : 'down'); e.preventDefault(); }
       else if (e.key === 'Tab') { commitEdit('right'); e.preventDefault(); }
       else if (e.key === 'Escape') { cancelEdit(); e.preventDefault(); }
@@ -1958,6 +2065,17 @@
     $('pvSheet').addEventListener('change', () => { pvResetRange(); pvUpdate(); });
     $('pvRange').addEventListener('change', () => { pvFillFields(true); pvUpdate(); });
     ['pvRow', 'pvCol', 'pvVal', 'pvAgg'].forEach(id => $(id).addEventListener('change', pvUpdate));
+    document.querySelectorAll('[data-pvmove]').forEach(b => b.addEventListener('click', () => {
+      const [id, d] = b.dataset.pvmove.split(':');
+      const sel = $(id);
+      const opts = [...sel.options];
+      if (+d < 0) {
+        for (let i = 1; i < opts.length; i++) if (opts[i].selected && !opts[i - 1].selected) { sel.insertBefore(opts[i], opts[i - 1]); [opts[i - 1], opts[i]] = [opts[i], opts[i - 1]]; }
+      } else {
+        for (let i = opts.length - 2; i >= 0; i--) if (opts[i].selected && !opts[i + 1].selected) { sel.insertBefore(opts[i + 1], opts[i]); [opts[i], opts[i + 1]] = [opts[i + 1], opts[i]]; }
+      }
+      pvUpdate();
+    }));
     $('pvTotals').addEventListener('change', pvUpdate);
     $('pvOk').addEventListener('click', createPivot);
     $('findWhat').addEventListener('keydown', e => { if (e.key === 'Enter') { findNext(null); e.preventDefault(); } e.stopPropagation(); });
@@ -2060,7 +2178,7 @@
   save(false);
   if (STATIC) svApplyStaticUI();
   const svQ = new URLSearchParams(location.search).get('path');
-  const svM = location.pathname.match(/^\/excel\/(.+)$/);
+  const svM = location.pathname.slice(BASE.length).match(/^sheets\/(.+\.(?:csv|tsv|xlsx|xls))$/i);
   const svInit = svQ || (svM && decodeURIComponent(svM[1]));
   if (svInit) openServerPath(svInit);
   if (isMobile()) setTimeout(() => toast('点按选择单元格，再点一次开始编辑；拖动右下角蓝色手柄可扩展选区'), 600);

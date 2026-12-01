@@ -84,7 +84,10 @@ function pathFromLocation() {
   const u = new URL(location.href);
   const q = u.searchParams.get('path');
   if (q) return normalizePath(q);
-  if (u.pathname.startsWith('/md/')) return normalizePath(decodeURIComponent(u.pathname.slice(3)));
+  const pn = u.pathname.slice(BASE.length);
+  if (pn.startsWith('md/')) return normalizePath(decodeURIComponent(pn.slice(3)));
+  const m = pn.match(/^sheets\/(.+\.md)$/i);
+  if (m) return normalizePath(decodeURIComponent(m[1]));
   return null;
 }
 
