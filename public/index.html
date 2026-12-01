@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>文</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/vendor/xp.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body data-theme="blue">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="g-tb" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0997ff"/><stop offset=".5" stop-color="#0053ee"/><stop offset="1" stop-color="#003dd7"/>
+    </linearGradient>
+    <linearGradient id="g-folder" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#f5c242"/>
+    </linearGradient>
+  </defs>
+  <symbol id="i-app" viewBox="0 0 16 16">
+    <rect x="1.5" y="2" width="13" height="12" rx="1.5" fill="#ece9d8" stroke="#003c74"/>
+    <path d="M1.5 3.5A1.5 1.5 0 0 1 3 2h10a1.5 1.5 0 0 1 1.5 1.5V5h-13Z" fill="url(#g-tb)"/>
+    <text x="8" y="12.6" font-size="8" font-weight="bold" fill="#003399" text-anchor="middle" font-family="Tahoma,'PingFang SC',sans-serif">文</text>
+  </symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16">
+    <path d="M1 4V3a1 1 0 0 1 1-1h4l1.5 1.5H14a1 1 0 0 1 1 1V4Z" fill="#e8a33d"/>
+    <path d="M1 4.5h14V13a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1Z" fill="url(#g-folder)" stroke="#c98a1e" stroke-width=".6"/>
+  </symbol>
+  <symbol id="i-folder-open" viewBox="0 0 16 16">
+    <path d="M1 4V3a1 1 0 0 1 1-1h4l1.5 1.5H13a1 1 0 0 1 1 1V6H4L1.5 13H1Z" fill="#e8a33d"/>
+    <path d="M4 6.5h12l-2.5 7H1.5Z" fill="url(#g-folder)" stroke="#c98a1e" stroke-width=".6"/>
+  </symbol>
+  <symbol id="i-file" viewBox="0 0 16 16">
+    <path d="M3 1.5h7L13.5 5v9.5H3Z" fill="#fff" stroke="#7a7a6c" stroke-width=".8"/>
+    <path d="M10 1.5V5h3.5" fill="none" stroke="#7a7a6c" stroke-width=".8"/>
+    <path d="M5 8h6M5 10.5h6M5 6h3" stroke="#316ac5" stroke-width=".9"/>
+  </symbol>
+  <symbol id="i-open" viewBox="0 0 16 16">
+    <path d="M1 4V3a1 1 0 0 1 1-1h4l1.5 1.5H14a1 1 0 0 1 1 1V4Z" fill="#e8a33d"/>
+    <path d="M1 4.5h14V13a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1Z" fill="url(#g-folder)" stroke="#c98a1e" stroke-width=".6"/>
+    <path d="M8 11V6.5M5.8 8.6 8 6.4l2.2 2.2" stroke="#1c56c9" stroke-width="1.4" fill="none"/>
+  </symbol>
+  <symbol id="i-save" viewBox="0 0 16 16">
+    <path d="M2 2h10l2 2v10H2Z" fill="#316ac5" stroke="#003c74" stroke-width=".7"/>
+    <rect x="4" y="2" width="7" height="4.5" fill="#d6e5f5"/>
+    <rect x="8.4" y="2.7" width="1.8" height="3" fill="#316ac5"/>
+    <rect x="4" y="8.5" width="8" height="5" fill="#fff" stroke="#003c74" stroke-width=".5"/>
+  </symbol>
+  <symbol id="i-find" viewBox="0 0 16 16">
+    <circle cx="6.8" cy="6.8" r="4.3" fill="#d6e5f5" stroke="#003c74" stroke-width="1.3"/>
+    <path d="m10.2 10.2 4 4" stroke="#003c74" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-toc" viewBox="0 0 16 16">
+    <path d="M2 3.5h2M2 8h2M2 12.5h2" stroke="#5d8f3c" stroke-width="1.6"/>
+    <path d="M6 3.5h8M6 8h8M6 12.5h8" stroke="#316ac5" stroke-width="1.4"/>
+  </symbol>
+  <symbol id="i-read" viewBox="0 0 16 16">
+    <path d="M8 3.5C6.5 2.3 4 2 1.5 2.5v10C4 12 6.5 12.3 8 13.5c1.5-1.2 4-1.5 6.5-1V2.5C12 2 9.5 2.3 8 3.5Z" fill="#fff" stroke="#003c74" stroke-width=".9"/>
+    <path d="M8 3.5v10" stroke="#003c74" stroke-width=".9"/>
+    <path d="M3.5 5.5h2.8M3.5 8h2.8M9.7 5.5h2.8M9.7 8h2.8" stroke="#316ac5" stroke-width=".8"/>
+  </symbol>
+  <symbol id="i-edit" viewBox="0 0 16 16">
+    <path d="M2 11.5 11.3 2.2a1.6 1.6 0 0 1 2.3 0l.2.2a1.6 1.6 0 0 1 0 2.3L4.5 14 1.5 14.5Z" fill="#f5c242" stroke="#a86e12" stroke-width=".7"/>
+    <path d="m10.4 3.1 2.5 2.5" stroke="#a86e12" stroke-width=".7"/>
+  </symbol>
+  <symbol id="i-split" viewBox="0 0 16 16">
+    <rect x="1.5" y="2.5" width="13" height="11" fill="#fff" stroke="#003c74" stroke-width=".9"/>
+    <path d="M8 2.5v11" stroke="#003c74" stroke-width=".9"/>
+    <path d="M3.5 5.5h2.5M3.5 8h2.5M10 5.5h2.5M10 8h2.5" stroke="#316ac5" stroke-width=".8"/>
+  </symbol>
+  <symbol id="i-up" viewBox="0 0 16 16">
+    <path d="M1 4V3a1 1 0 0 1 1-1h4l1.5 1.5H14a1 1 0 0 1 1 1V4Z" fill="#e8a33d"/>
+    <path d="M1 4.5h14V13a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1Z" fill="url(#g-folder)" stroke="#c98a1e" stroke-width=".6"/>
+    <path d="M8 12V7.5M5.8 9.6 8 7.4l2.2 2.2" stroke="#1c56c9" stroke-width="1.4" fill="none"/>
+  </symbol>
+  <symbol id="i-zoom" viewBox="0 0 16 16">
+    <circle cx="6.8" cy="6.8" r="4.3" fill="#d6e5f5" stroke="#003c74" stroke-width="1.3"/>
+    <path d="m10.2 10.2 4 4" stroke="#003c74" stroke-width="2" stroke-linecap="round"/>
+    <path d="M6.8 4.8v4M4.8 6.8h4" stroke="#003c74" stroke-width="1.1"/>
+  </symbol>
+  <symbol id="i-download" viewBox="0 0 16 16">
+    <path d="M8 1.5v8M4.8 6.5 8 9.7l3.2-3.2" stroke="#003c74" stroke-width="1.5" fill="none"/>
+    <path d="M2 11v3h12v-3" stroke="#5d8f3c" stroke-width="1.5" fill="none"/>
+  </symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16">
+    <rect x="4.5" y="4.5" width="9" height="10" fill="#fff" stroke="#7a7a6c" stroke-width=".8"/>
+    <rect x="2.5" y="1.5" width="9" height="10" fill="#fff" stroke="#7a7a6c" stroke-width=".8"/>
+    <path d="M4.5 4h5M4.5 6.5h5M4.5 9h3.5" stroke="#316ac5" stroke-width=".8"/>
+  </symbol>
+  <symbol id="i-close" viewBox="0 0 16 16">
+    <path d="m4 4 8 8M12 4l-8 8" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-info" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="14" fill="#1c56c9" stroke="#003399"/>
+    <circle cx="16" cy="16" r="11.5" fill="none" stroke="#7eaaff" stroke-width="1"/>
+    <text x="16" y="23" font-size="17" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Times New Roman,serif" font-style="italic">i</text>
+  </symbol>
+  <symbol id="i-error" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="14" fill="#d9342b" stroke="#8f1610"/>
+    <circle cx="16" cy="16" r="11.5" fill="none" stroke="#ff9d94" stroke-width="1"/>
+    <path d="m11 11 10 10M21 11 11 21" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-warn" viewBox="0 0 32 32">
+    <path d="M16 2 31 29H1Z" fill="#f5c242" stroke="#a86e12" stroke-linejoin="round"/>
+    <path d="M16 11v9" stroke="#3a2a00" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="16" cy="24.5" r="1.8" fill="#3a2a00"/>
+  </symbol>
+  <symbol id="i-question" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="14" fill="#1c56c9" stroke="#003399"/>
+    <circle cx="16" cy="16" r="11.5" fill="none" stroke="#7eaaff" stroke-width="1"/>
+    <text x="16" y="23" font-size="17" font-weight="bold" fill="#fff" text-anchor="middle" font-family="Times New Roman,serif">?</text>
+  </symbol>
+  <symbol id="i-flag" viewBox="0 0 20 20">
+    <path d="M2.5 3.2c2.4-1.2 4.6-1.2 7 0v6.6c-2.4-1.2-4.6-1.2-7 0Z" fill="#e64d2e"/>
+    <path d="M10.5 3.2c2.4-1.2 4.6-1.2 7 0v6.6c-2.4-1.2-4.6-1.2-7 0Z" fill="#7db53f"/>
+    <path d="M2.5 10.8c2.4-1.2 4.6-1.2 7 0v6.6c-2.4-1.2-4.6-1.2-7 0Z" fill="#3f8fe0"/>
+    <path d="M10.5 10.8c2.4-1.2 4.6-1.2 7 0v6.6c-2.4-1.2-4.6-1.2-7 0Z" fill="#f5c242"/>
+  </symbol>
+</svg>
+
+<div id="desktop">
+  <div id="desktop-icons">
+    <div class="desktop-icon" data-action="open" tabindex="0">
+      <svg class="dic-img" viewBox="0 0 16 16"><use href="#i-open"/></svg>
+      <span class="dic-label">打开文件</span>
+    </div>
+    <div class="desktop-icon" data-action="demo" tabindex="0">
+      <svg class="dic-img" viewBox="0 0 16 16"><use href="#i-file"/></svg>
+      <span class="dic-label">示例文档</span>
+    </div>
+    <div class="desktop-icon" data-action="about" tabindex="0">
+      <svg class="dic-img" viewBox="0 0 16 16"><use href="#i-app"/></svg>
+      <span class="dic-label">关于 文</span>
+    </div>
+  </div>
+
+  <div id="app-window" class="window" hidden>
+    <div class="title-bar" id="title-bar">
+      <div class="title-bar-text">
+        <svg class="tb-icon" viewBox="0 0 16 16"><use href="#i-app"/></svg>
+        <span id="title-text">欢迎使用 文</span>
+      </div>
+      <div class="title-bar-controls">
+        <button aria-label="Minimize" id="btn-min" title="最小化"></button>
+        <button aria-label="Maximize" id="btn-max" title="最大化"></button>
+        <button aria-label="Close" id="btn-close" title="关闭"></button>
+      </div>
+    </div>
+    <div class="window-body">
+      <div id="menubar" role="menubar">
+        <button class="menu-btn" data-menu="file" role="menuitem">文件(<u>F</u>)</button>
+        <button class="menu-btn" data-menu="edit" role="menuitem">编辑(<u>E</u>)</button>
+        <button class="menu-btn" data-menu="view" role="menuitem">查看(<u>V</u>)</button>
+        <button class="menu-btn" data-menu="help" role="menuitem">帮助(<u>H</u>)</button>
+        <span id="menubar-hint">基于 XP.css 的本地 Markdown 阅读器</span>
+      </div>
+
+      <div id="toolbar">
+        <button id="tb-open" class="tb-btn" title="打开文件 (Ctrl+O)"><svg class="ic"><use href="#i-open"/></svg><span>打开</span></button>
+        <button id="tb-save" class="tb-btn" title="保存 (Ctrl+S)" disabled><svg class="ic"><use href="#i-save"/></svg><span>保存</span></button>
+        <span class="tb-sep"></span>
+        <menu role="tablist" id="mode-tabs">
+          <button role="tab" aria-selected="true" data-mode="read" title="阅读模式"><svg class="ic"><use href="#i-read"/></svg>阅读</button>
+          <button role="tab" aria-selected="false" data-mode="edit" title="编辑模式 (Ctrl+E)"><svg class="ic"><use href="#i-edit"/></svg>编辑</button>
+          <button role="tab" aria-selected="false" data-mode="split" title="分屏模式"><svg class="ic"><use href="#i-split"/></svg>分屏</button>
+        </menu>
+        <span class="tb-sep"></span>
+        <button id="tb-toc" class="tb-btn pressed" title="显示 / 隐藏目录栏"><svg class="ic"><use href="#i-toc"/></svg><span>目录</span></button>
+        <button id="tb-find" class="tb-btn" title="查找 (Ctrl+F)"><svg class="ic"><use href="#i-find"/></svg><span>查找</span></button>
+        <span class="tb-sep"></span>
+        <label class="tb-label">字号
+          <select id="font-size" title="正文字号">
+            <option value="12">12</option><option value="13">13</option>
+            <option value="14" selected>14</option><option value="15">15</option>
+            <option value="16">16</option><option value="18">18</option><option value="20">20</option>
+          </select>
+        </label>
+        <label class="tb-label">主题
+          <select id="theme-select" title="窗口配色">
+            <option value="blue" selected>Luna 蓝</option>
+            <option value="olive">橄榄绿</option>
+            <option value="silver">银色</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="addressbar">
+        <span class="addr-label">地址(<u>D</u>)</span>
+        <div class="addr-wrap">
+          <svg class="ic addr-ic"><use href="#i-file"/></svg>
+          <input id="address" type="text" spellcheck="false" autocomplete="off"
+                 placeholder="输入本地 Markdown 文件绝对路径，例如 /Users/you/notes/README.md">
+        </div>
+        <button id="btn-go" title="打开地址栏中的文件"><svg class="ic"><use href="#i-up"/></svg>转到</button>
+      </div>
+
+      <div id="findbar" hidden>
+        <svg class="ic"><use href="#i-find"/></svg>
+        <input id="find-input" type="text" placeholder="查找内容…" spellcheck="false" autocomplete="off">
+        <span id="find-count">0 / 0</span>
+        <button id="find-prev" title="上一个 (Shift+Enter)">▲</button>
+        <button id="find-next" title="下一个 (Enter)">▼</button>
+        <button id="find-close" title="关闭 (Esc)"><svg class="ic ic-close"><use href="#i-close"/></svg></button>
+      </div>
+
+      <div id="main">
+        <aside id="sidebar">
+          <div class="side-panel" id="toc-panel">
+            <div class="side-title"><svg class="ic"><use href="#i-toc"/></svg>文档目录</div>
+            <div class="side-body"><ul class="tree-view" id="toc"></ul></div>
+          </div>
+          <div class="side-panel" id="files-panel">
+            <div class="side-title"><svg class="ic"><use href="#i-folder"/></svg>所在文件夹</div>
+            <div class="side-body"><ul class="tree-view" id="filetree"></ul></div>
+          </div>
+        </aside>
+        <div id="content">
+          <div id="read-pane" role="tabpanel">
+            <article id="reader" class="markdown-body"></article>
+          </div>
+          <div id="edit-pane" role="tabpanel" hidden>
+            <textarea id="editor" spellcheck="false" placeholder="在此输入 Markdown…"></textarea>
+          </div>
+          <div id="loading" hidden>
+            <div class="loading-box">
+              <svg class="loading-icon" viewBox="0 0 16 16"><use href="#i-file"/></svg>
+              <div class="loading-text" id="loading-text">正在打开文件…</div>
+              <progress id="loading-bar"></progress>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="status-bar">
+        <p class="status-bar-field" id="st-state">就绪</p>
+        <p class="status-bar-field" id="st-pos">行 1, 列 1</p>
+        <p class="status-bar-field" id="st-words">0 字</p>
+        <p class="status-bar-field" id="st-progress"><span id="read-progress-bar"><i></i></span><span id="st-progress-text">0%</span></p>
+        <p class="status-bar-field" id="st-enc">UTF-8</p>
+      </div>
+    </div>
+    <div id="resize-grip" title="拖动调整窗口大小"></div>
+  </div>
+
+  <div id="taskbar">
+    <button id="start-button" title="开始菜单">
+      <svg class="start-flag" viewBox="0 0 20 20"><use href="#i-flag"/></svg>
+      <span>开始</span>
+    </button>
+    <div id="start-menu" hidden></div>
+    <div id="task-buttons">
+      <button id="task-app" class="task-btn" hidden>
+        <svg class="ic"><use href="#i-app"/></svg><span id="task-app-label">文</span>
+      </button>
+    </div>
+    <div id="tray">
+      <button id="tray-keys" title="键盘快捷键一览">⌨</button>
+      <span id="tray-clock" title=""></span>
+    </div>
+  </div>
+</div>
+
+<div id="modal-root"></div>
+<div id="balloon-root"></div>
+
+<div id="lightbox" hidden>
+  <div class="window lb-window">
+    <div class="title-bar">
+      <div class="title-bar-text"><svg class="tb-icon" viewBox="0 0 16 16"><use href="#i-zoom"/></svg><span id="lb-title">图表查看器</span></div>
+      <div class="title-bar-controls"><button aria-label="Close" id="lb-close" title="关闭"></button></div>
+    </div>
+    <div class="window-body lb-body">
+      <div id="lb-toolbar">
+        <button id="lb-out" title="缩小">−</button>
+        <span id="lb-zoom-label">100%</span>
+        <button id="lb-in" title="放大">＋</button>
+        <button id="lb-fit">适应窗口</button>
+        <button id="lb-reset">1:1</button>
+        <span class="tb-sep"></span>
+        <button id="lb-download"><svg class="ic"><use href="#i-download"/></svg>下载 SVG</button>
+        <button id="lb-copy"><svg class="ic"><use href="#i-copy"/></svg>复制源码</button>
+      </div>
+      <div id="lb-stage"><div id="lb-canvas"></div></div>
+      <div class="status-bar"><p class="status-bar-field">拖动平移 · 滚轮缩放 · Esc 关闭</p></div>
+    </div>
+  </div>
+</div>
+
+<script src="/vendor/marked.min.js"></script>
+<script src="/vendor/purify.min.js"></script>
+<script src="/vendor/highlight.min.js"></script>
+<script src="/vendor/mermaid.min.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

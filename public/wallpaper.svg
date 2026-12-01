@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1200" viewBox="0 0 1920 1200" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c5fc9"/>
+      <stop offset="0.35" stop-color="#3f8fe0"/>
+      <stop offset="0.62" stop-color="#8ecdf3"/>
+      <stop offset="0.8" stop-color="#c9e9fb"/>
+    </linearGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0" stop-color="#8fc63f"/>
+      <stop offset="0.45" stop-color="#5da324"/>
+      <stop offset="1" stop-color="#2f7015"/>
+    </linearGradient>
+    <linearGradient id="hillFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a9d45e"/>
+      <stop offset="1" stop-color="#69a82f"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.78" cy="0.18" r="0.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="0.4" stop-color="#eaf6ff" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#eaf6ff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+    <filter id="soft2" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+  </defs>
+  <rect width="1920" height="1200" fill="url(#sky)"/>
+  <rect width="1920" height="1200" fill="url(#sun)"/>
+  <g filter="url(#soft)" opacity="0.85" fill="#ffffff">
+    <ellipse cx="360" cy="230" rx="230" ry="52"/>
+    <ellipse cx="520" cy="200" rx="160" ry="44"/>
+    <ellipse cx="1450" cy="150" rx="260" ry="48"/>
+    <ellipse cx="1620" cy="190" rx="180" ry="38"/>
+    <ellipse cx="980" cy="330" rx="200" ry="36" opacity="0.6"/>
+  </g>
+  <g filter="url(#soft2)" opacity="0.7" fill="#ffffff">
+    <ellipse cx="240" cy="470" rx="180" ry="26"/>
+    <ellipse cx="1740" cy="420" rx="190" ry="24"/>
+    <ellipse cx="1180" cy="520" rx="150" ry="20" opacity="0.5"/>
+  </g>
+  <path d="M0 800 Q 480 690 960 760 T 1920 720 L1920 1200 L0 1200 Z" fill="url(#hillFar)" opacity="0.9"/>
+  <path d="M-100 1200 L-100 880 Q 420 700 900 850 Q 1400 1000 2020 830 L2020 1200 Z" fill="url(#hill)"/>
+  <path d="M-100 905 Q 420 725 900 872 Q 1400 1020 2020 852" fill="none" stroke="#c8e78a" stroke-width="7" opacity="0.5" filter="url(#soft2)"/>
+  <rect width="1920" height="1200" fill="none"/>
+</svg>

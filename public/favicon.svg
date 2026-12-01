@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="tb" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0997ff"/>
+      <stop offset="0.5" stop-color="#0053ee"/>
+      <stop offset="1" stop-color="#003dd7"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="8" width="52" height="48" rx="5" fill="#ece9d8" stroke="#003c74" stroke-width="2"/>
+  <path d="M6 13 a5 5 0 0 1 5-5 h42 a5 5 0 0 1 5 5 v7 H6 Z" fill="url(#tb)"/>
+  <circle cx="51" cy="13.5" r="3.4" fill="#e64d2e" stroke="#fff" stroke-width="1"/>
+  <text x="32" y="44" font-family="Tahoma, PingFang SC, sans-serif" font-size="22" font-weight="bold" fill="#003399" text-anchor="middle">文</text>
+</svg>
