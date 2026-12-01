@@ -18,7 +18,7 @@ let ok = await p.waitFor(`document.querySelector('td[data-r="1"][data-c="3"]')?.
 check('pages csv: D2=24000', ok);
 const u1 = await p.eval(`location.pathname + location.search`);
 check('pages csv: 重定向到 sheets shell', u1.includes('/sheets/') && u1.includes('path='), u1);
-const hidden = await p.eval(`[...document.querySelectorAll('[data-act="open-server"],[data-act="save-server"]')].every(li => li.style.display === 'none')`);
+const hidden = await p.waitFor(`[...document.querySelectorAll('[data-act="open-server"],[data-act="save-server"]')].every(li => li.style.display === 'none')`, 8000);
 check('pages: 服务器菜单项已隐藏', hidden);
 await p.shot('/tmp/xppages-1-csv.png');
 
