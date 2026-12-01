@@ -182,7 +182,15 @@ body {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-#title-bar .tb-icon { width: 15px; height: 15px; flex-shrink: 0; }
+.tb-icon { width: 15px; height: 15px; flex-shrink: 0; }
+.lb-window .title-bar-text {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#lb-title { overflow: hidden; text-overflow: ellipsis; }
 #title-text { overflow: hidden; text-overflow: ellipsis; }
 body[data-theme="olive"] #title-bar,
 body[data-theme="silver"] #title-bar {
