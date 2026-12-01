@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>XP 表格</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='14' fill='%23fff' stroke='%23215dc6'/%3E%3Crect x='1' y='1' width='14' height='3' fill='%23215dc6'/%3E%3Cpath d='M4 6h8M4 9h8M4 12h8M7 4v10' stroke='%2388b0e0' stroke-width='1'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/sheets/vendor/XP.css">
+<link rel="stylesheet" href="/sheets/css/app.css">
+</head>
+<body>
+<div id="desktop">
+  <div class="window xp-app" id="appWindow">
+    <div class="title-bar" id="titleBar">
+      <div class="title-bar-text">
+        <svg class="app-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" fill="#fff" stroke="#0a3a8a"/><rect x="1" y="1" width="14" height="3" fill="#3a6ea5"/><path d="M4 6h8M4 9h8M4 12h8M7 4v10" stroke="#7fa0cc" stroke-width="1"/></svg>
+        <span id="wbTitle">工作簿1 - XP 表格</span>
+      </div>
+      <div class="title-bar-controls">
+        <button aria-label="Minimize" id="btnMin" title="最小化"></button>
+        <button aria-label="Maximize" id="btnMax" title="最大化"></button>
+        <button aria-label="Close" id="btnClose" title="关闭"></button>
+      </div>
+    </div>
+    <div class="window-body app-body">
+      <nav class="menu-bar" id="menuBar" aria-label="主菜单">
+        <div class="menu" data-menu="file">
+          <button class="menu-title" type="button">文件(<u>F</u>)</button>
+          <ul class="menu-pop" role="menu">
+            <li data-act="new"><span class="mi">🗋</span>新建工作簿<span class="sc">Ctrl+N</span></li>
+            <li data-act="import"><span class="mi">📂</span>打开 / 导入文件…<span class="sc">Ctrl+O</span></li>
+            <li data-act="open-server"><span class="mi">🌐</span>打开服务器文件…</li>
+            <li class="sep"></li>
+            <li data-act="save"><span class="mi">💾</span>保存到浏览器<span class="sc">Ctrl+S</span></li>
+            <li data-act="save-server"><span class="mi">🖫</span>保存到磁盘</li>
+            <li class="sep"></li>
+            <li data-act="export-csv"><span class="mi">📄</span>导出 CSV（当前表）…</li>
+            <li data-act="export-xlsx"><span class="mi">📊</span>导出 XLSX（工作簿）…</li>
+            <li data-act="export-json"><span class="mi">🗄</span>导出 JSON 备份…</li>
+            <li class="sep"></li>
+            <li data-act="close"><span class="mi">✕</span>关闭窗口</li>
+          </ul>
+        </div>
+        <div class="menu" data-menu="edit">
+          <button class="menu-title" type="button">编辑(<u>E</u>)</button>
+          <ul class="menu-pop" role="menu">
+            <li data-act="undo"><span class="mi">↶</span>撤销<span class="sc">Ctrl+Z</span></li>
+            <li data-act="redo"><span class="mi">↷</span>重做<span class="sc">Ctrl+Y</span></li>
+            <li class="sep"></li>
+            <li data-act="cut"><span class="mi">✂</span>剪切<span class="sc">Ctrl+X</span></li>
+            <li data-act="copy"><span class="mi">⧉</span>复制<span class="sc">Ctrl+C</span></li>
+            <li data-act="paste"><span class="mi">📋</span>粘贴<span class="sc">Ctrl+V</span></li>
+            <li data-act="clear"><span class="mi">⌫</span>清除内容<span class="sc">Delete</span></li>
+            <li class="sep"></li>
+            <li data-act="select-all"><span class="mi">▦</span>全选<span class="sc">Ctrl+A</span></li>
+            <li class="sep"></li>
+            <li data-act="find"><span class="mi">🔍</span>查找…<span class="sc">Ctrl+F</span></li>
+            <li data-act="replace"><span class="mi">⇄</span>替换…<span class="sc">Ctrl+H</span></li>
+          </ul>
+        </div>
+        <div class="menu" data-menu="view">
+          <button class="menu-title" type="button">视图(<u>V</u>)</button>
+          <ul class="menu-pop" role="menu">
+            <li data-act="toggle-pane" class="checkable checked">任务窗格</li>
+            <li data-act="toggle-gridlines" class="checkable checked">网格线</li>
+            <li data-act="toggle-formulas" class="checkable">显示公式<span class="sc">Ctrl+`</span></li>
+            <li class="sep"></li>
+            <li data-act="zoom-in">放大<span class="sc">Ctrl+=</span></li>
+            <li data-act="zoom-out">缩小<span class="sc">Ctrl+-</span></li>
+            <li data-act="zoom-reset">重置缩放<span class="sc">Ctrl+0</span></li>
+          </ul>
+        </div>
+        <div class="menu" data-menu="insert">
+          <button class="menu-title" type="button">插入(<u>I</u>)</button>
+          <ul class="menu-pop" role="menu">
+            <li data-act="fn-dialog"><span class="mi">ƒ</span>函数…</li>
+            <li data-act="chart"><span class="mi">📊</span>图表…</li>
+            <li class="sep"></li>
+            <li data-act="insert-row">在上方插入行</li>
+            <li data-act="insert-col">在左侧插入列</li>
+            <li data-act="insert-sheet">新建工作表</li>
+          </ul>
+        </div>
+        <div class="menu" data-menu="format">
+          <button class="menu-title" type="button">格式(<u>O</u>)</button>
+          <ul class="menu-pop" role="menu">
+            <li data-act="bold" class="checkable">加粗<span class="sc">Ctrl+B</span></li>
+            <li data-act="italic" class="checkable">倾斜<span class="sc">Ctrl+I</span></li>
+            <li data-act="underline" class="checkable">下划线<span class="sc">Ctrl+U</span></li>
+            <li class="sep"></li>
+            <li data-act="align-left" class="checkable">左对齐</li>
+            <li data-act="align-center" class="checkable">居中</li>
+            <li data-act="align-right" class="checkable">右对齐</li>
+            <li class="sep"></li>
+            <li data-act="fmt-general" class="checkable fmt-item">常规</li>
+            <li data-act="fmt-num" class="checkable fmt-item">数值（千分位，2 位小数）</li>
+            <li data-act="fmt-int" class="checkable fmt-item">整数（千分位）</li>
+            <li data-act="fmt-pct" class="checkable fmt-item">百分比</li>
+            <li data-act="fmt-cny" class="checkable fmt-item">货币 ¥</li>
+            <li data-act="fmt-sci" class="checkable fmt-item">科学计数</li>
+            <li class="sep"></li>
+            <li data-act="color-text"><span class="mi"><span class="swatch" id="swText"></span></span>字体颜色…</li>
+            <li data-act="color-fill"><span class="mi"><span class="swatch" id="swFill"></span></span>填充颜色…</li>
+          </ul>
+        </div>
+        <div class="menu" data-menu="data">
+          <button class="menu-title" type="button">数据(<u>D</u>)</button>
+          <ul class="menu-pop" role="menu">
+            <li data-act="sort-asc"><span class="mi">↓</span>升序排序（按当前列）</li>
+            <li data-act="sort-desc"><span class="mi">↑</span>降序排序（按当前列）</li>
+            <li data-act="sort-dialog"><span class="mi">⇅</span>自定义排序…</li>
+            <li class="sep"></li>
+            <li data-act="pivot"><span class="mi">▦</span>数据透视表…</li>
+            <li data-act="pivot-refresh"><span class="mi">⟳</span>刷新透视表</li>
+            <li class="sep"></li>
+            <li data-act="toggle-pane"><span class="mi">∑</span>选区统计 / 任务窗格</li>
+            <li data-act="chart"><span class="mi">📊</span>图表向导…</li>
+          </ul>
+        </div>
+        <div class="menu" data-menu="help">
+          <button class="menu-title" type="button">帮助(<u>H</u>)</button>
+          <ul class="menu-pop" role="menu">
+            <li data-act="fn-dialog"><span class="mi">ƒ</span>函数列表…</li>
+            <li data-act="shortcuts"><span class="mi">⌨</span>键盘快捷键…</li>
+            <li class="sep"></li>
+            <li data-act="about"><span class="mi">ℹ</span>关于 XP 表格</li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="toolbar" id="toolbar" role="toolbar" aria-label="工具栏">
+        <button class="tb" data-act="new" title="新建工作簿 (Ctrl+N)"><svg viewBox="0 0 16 16"><path d="M3 1h7l3 3v11H3z" fill="#fff" stroke="#5a7a9a"/><path d="M10 1v3h3" fill="#cfe0f5" stroke="#5a7a9a"/><path d="M5 7h6M5 9h6M5 11h4" stroke="#8aa5c0"/></svg></button>
+        <button class="tb" data-act="import" title="打开 / 导入 (Ctrl+O)"><svg viewBox="0 0 16 16"><path d="M1 4h5l1.5 2H15v8H1z" fill="#ffd27f" stroke="#a06a10"/><path d="M1 6h14" stroke="#a06a10"/><path d="M2 8h12l-1.5 6H1z" fill="#ffe3a8" stroke="#a06a10"/></svg></button>
+        <button class="tb" data-act="save" title="保存到浏览器 (Ctrl+S)"><svg viewBox="0 0 16 16"><path d="M2 2h10l2 2v10H2z" fill="#3a6ea5" stroke="#123a6a"/><rect x="4" y="2" width="7" height="4" fill="#dfe8f5"/><rect x="9" y="2.7" width="1.6" height="2.6" fill="#3a6ea5"/><rect x="4" y="8" width="8" height="5" fill="#fff" stroke="#123a6a"/></svg></button>
+        <span class="tb-sep"></span>
+        <button class="tb" data-act="export-csv" title="导出 CSV"><svg viewBox="0 0 16 16"><path d="M3 1h7l3 3v11H3z" fill="#fff" stroke="#5a7a9a"/><path d="M10 1v3h3" fill="#cfe0f5" stroke="#5a7a9a"/><path d="M8 6v5M6 9l2 2 2-2" stroke="#2e8b2e" stroke-width="1.4" fill="none"/><path d="M5 13h6" stroke="#2e8b2e"/></svg></button>
+        <button class="tb" data-act="export-xlsx" title="导出 XLSX"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" fill="#fff" stroke="#1d6f42"/><path d="M2 5h12M2 8h12M2 11h12M6 2v12M10 2v12" stroke="#9cc7ad"/><path d="M4 4l3 3M7 4L4 7" stroke="#1d6f42" stroke-width="1.3"/></svg></button>
+        <span class="tb-sep"></span>
+        <button class="tb" data-act="undo" title="撤销 (Ctrl+Z)"><svg viewBox="0 0 16 16"><path d="M6 3L2 7l4 4" fill="none" stroke="#215dc6" stroke-width="1.6"/><path d="M2 7h7a4 4 0 0 1 0 8H6" fill="none" stroke="#215dc6" stroke-width="1.6"/></svg></button>
+        <button class="tb" data-act="redo" title="重做 (Ctrl+Y)"><svg viewBox="0 0 16 16"><path d="M10 3l4 4-4 4" fill="none" stroke="#215dc6" stroke-width="1.6"/><path d="M14 7H7a4 4 0 0 0 0 8h3" fill="none" stroke="#215dc6" stroke-width="1.6"/></svg></button>
+        <span class="tb-sep"></span>
+        <button class="tb tb-text" data-act="bold" title="加粗 (Ctrl+B)"><b>B</b></button>
+        <button class="tb tb-text" data-act="italic" title="倾斜 (Ctrl+I)"><i>I</i></button>
+        <button class="tb tb-text" data-act="underline" title="下划线 (Ctrl+U)"><u>U</u></button>
+        <span class="tb-sep"></span>
+        <button class="tb" data-act="align-left" title="左对齐"><svg viewBox="0 0 16 16"><path d="M2 3h12M2 6h8M2 9h12M2 12h8" stroke="#333" stroke-width="1.4"/></svg></button>
+        <button class="tb" data-act="align-center" title="居中"><svg viewBox="0 0 16 16"><path d="M2 3h12M4 6h8M2 9h12M4 12h8" stroke="#333" stroke-width="1.4"/></svg></button>
+        <button class="tb" data-act="align-right" title="右对齐"><svg viewBox="0 0 16 16"><path d="M2 3h12M6 6h8M2 9h12M6 12h8" stroke="#333" stroke-width="1.4"/></svg></button>
+        <span class="tb-sep"></span>
+        <select id="fmtSelect" class="tb-select" title="数字格式" aria-label="数字格式">
+          <option value="general">常规</option>
+          <option value="num">数值 1,234.00</option>
+          <option value="int">整数 1,234</option>
+          <option value="pct">百分比 12%</option>
+          <option value="pct2">百分比 12.00%</option>
+          <option value="cny">货币 ¥1,234.00</option>
+          <option value="sci">科学计数 1.2E+3</option>
+        </select>
+        <label class="tb-color" title="字体颜色"><svg viewBox="0 0 16 16"><path d="M5 2h6l3 9h-2.4l-.8-2.6H5.2L4.4 11H2z" fill="#333"/><path d="M5.8 6.6h4.4L8 3.4z" fill="#fff"/><rect x="2" y="12.5" width="12" height="2.6" fill="#d40000" id="tbTextBar"/></svg><input type="color" id="textColor" value="#000000" aria-label="字体颜色"></label>
+        <label class="tb-color" title="填充颜色"><svg viewBox="0 0 16 16"><path d="M9 1l5 5-6.5 6.5L1 6z" fill="#ffd27f" stroke="#7a5a10"/><path d="M1 6l6.5 6.5L14 6" fill="none" stroke="#7a5a10"/><path d="M14.5 9c1 1.6 1.5 2.6 1.5 3.4a1.5 1.5 0 0 1-3 0c0-.8.5-1.8 1.5-3.4z" fill="#3a6ea5"/><rect x="1" y="13.5" width="10" height="2.2" fill="#ffff00" id="tbFillBar"/></svg><input type="color" id="fillColor" value="#ffff00" aria-label="填充颜色"></label>
+        <span class="tb-sep"></span>
+        <button class="tb" data-act="autosum" title="自动求和：在选区下方写入 SUM"><svg viewBox="0 0 16 16"><path d="M12 3H4l4 5-4 5h8" fill="none" stroke="#1d6f42" stroke-width="1.7"/></svg></button>
+        <button class="tb" data-act="sort-asc" title="升序排序"><svg viewBox="0 0 16 16"><path d="M2 3h6M2 6h4M2 9h2" stroke="#333" stroke-width="1.4"/><path d="M12 3v9M9.5 9.5L12 12l2.5-2.5" fill="none" stroke="#215dc6" stroke-width="1.5"/></svg></button>
+        <button class="tb" data-act="sort-desc" title="降序排序"><svg viewBox="0 0 16 16"><path d="M2 3h2M2 6h4M2 9h6" stroke="#333" stroke-width="1.4"/><path d="M12 12V3M9.5 5.5L12 3l2.5 2.5" fill="none" stroke="#215dc6" stroke-width="1.5"/></svg></button>
+        <button class="tb" data-act="pivot" title="数据透视表"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" fill="#fff" stroke="#3a6ea5"/><rect x="2" y="2" width="12" height="3.5" fill="#c1d2ee"/><path d="M2 5.5h12M2 9.5h12M6 5.5V14M10 5.5V14" stroke="#8ba0c8" stroke-width=".8"/><path d="M7.5 7.5l3 3M10.5 7.5l-3 3" stroke="#c0504d" stroke-width="1.5"/></svg></button>
+        <button class="tb" data-act="chart" title="图表向导"><svg viewBox="0 0 16 16"><rect x="2" y="8" width="3" height="6" fill="#3a6ea5"/><rect x="6.5" y="4" width="3" height="10" fill="#e8a33d"/><rect x="11" y="6" width="3" height="8" fill="#4c9a4c"/><path d="M1 15h14" stroke="#333"/></svg></button>
+        <button class="tb" data-act="find" title="查找 (Ctrl+F)"><svg viewBox="0 0 16 16"><circle cx="6.5" cy="6.5" r="4" fill="#dfe8f5" stroke="#215dc6" stroke-width="1.5"/><path d="M9.5 9.5L14 14" stroke="#215dc6" stroke-width="2"/></svg></button>
+        <span class="tb-sep"></span>
+        <button class="tb" data-act="toggle-pane" title="显示 / 隐藏任务窗格"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" fill="#fff" stroke="#3a6ea5"/><rect x="10" y="2.5" width="4.5" height="11" fill="#7fa0cc"/><path d="M3 5h5M3 8h5M3 11h5" stroke="#9ab5d0"/></svg></button>
+      </div>
+
+      <div class="formula-bar" id="formulaBar">
+        <input id="nameBox" type="text" spellcheck="false" autocomplete="off" aria-label="名称框" title="名称框：输入单元格地址回车跳转">
+        <span class="fx-label" aria-hidden="true">fx</span>
+        <input id="formulaInput" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="done" aria-label="公式栏" placeholder="输入内容或以 = 开头的公式">
+        <button id="fbCancel" class="fb-btn" title="取消 (Esc)" aria-label="取消编辑">✕</button>
+        <button id="fbOk" class="fb-btn fb-ok" title="确认 (Enter)" aria-label="确认编辑">✓</button>
+      </div>
+
+      <div class="main-area" id="mainArea">
+        <div class="grid-wrap" id="gridWrap">
+          <table id="grid" class="grid" aria-label="工作表网格"></table>
+          <input id="gridInput" type="text" autocomplete="off" autocapitalize="off" aria-hidden="true" tabindex="-1">
+          <div id="fillHandle" title="拖动填充 / 扩展选区"></div>
+          <input id="cellEditor" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" hidden>
+        </div>
+        <aside class="task-pane" id="taskPane" aria-label="任务窗格">
+          <div class="pane-header"><span>数据分析</span><button id="paneClose" title="关闭窗格" aria-label="关闭窗格">✕</button></div>
+          <div class="pane-section">
+            <div class="pane-title" data-collapse>选区统计 <span class="chev">▾</span></div>
+            <div class="pane-content">
+              <table class="stats-table" id="statsTable">
+                <tr><td>选区</td><td id="stRange">A1</td></tr>
+                <tr><td>计数</td><td id="stCount">0</td></tr>
+                <tr><td>数值个数</td><td id="stNum">0</td></tr>
+                <tr><td>求和</td><td id="stSum">—</td></tr>
+                <tr><td>平均值</td><td id="stAvg">—</td></tr>
+                <tr><td>最小值</td><td id="stMin">—</td></tr>
+                <tr><td>最大值</td><td id="stMax">—</td></tr>
+                <tr><td>中位数</td><td id="stMed">—</td></tr>
+                <tr><td>标准差</td><td id="stStd">—</td></tr>
+              </table>
+            </div>
+          </div>
+          <div class="pane-section">
+            <div class="pane-title" data-collapse>快速计算 <span class="chev">▾</span></div>
+            <div class="pane-content quick-calc">
+              <p class="pane-hint">在选区下方一格写入公式：</p>
+              <button data-quick="SUM">∑ 求和</button>
+              <button data-quick="AVERAGE">平均</button>
+              <button data-quick="MAX">最大</button>
+              <button data-quick="MIN">最小</button>
+              <button data-quick="COUNT">计数</button>
+              <button data-quick="MEDIAN">中位数</button>
+            </div>
+          </div>
+          <div class="pane-section">
+            <div class="pane-title" data-collapse>图表与排序 <span class="chev">▾</span></div>
+            <div class="pane-content">
+              <button class="pane-wide" data-act="chart">📊 图表向导…</button>
+              <button class="pane-wide" data-act="sort-dialog">⇅ 自定义排序…</button>
+              <button class="pane-wide" data-act="pivot">▦ 数据透视表…</button>
+              <button class="pane-wide" data-act="fn-dialog">ƒ 插入函数…</button>
+            </div>
+          </div>
+          <div class="pane-foot">数据保存在本机浏览器<br>(localStorage)</div>
+        </aside>
+      </div>
+
+      <div class="sheet-bar">
+        <button class="sheet-add" id="addSheet" title="新建工作表" aria-label="新建工作表">＋</button>
+        <menu role="tablist" class="sheet-tabs" id="sheetTabs"></menu>
+      </div>
+      <div class="status-bar">
+        <span class="status-bar-field" id="statusMsg">就绪</span>
+        <span class="status-bar-field" id="saveState">尚未保存</span>
+        <span class="status-bar-field grow" id="selStats"></span>
+        <span class="status-bar-field zoom-field">
+          <button id="zoomOut" title="缩小" aria-label="缩小">−</button>
+          <span id="zoomPct">100%</span>
+          <button id="zoomIn" title="放大" aria-label="放大">＋</button>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div id="taskbar">
+    <button id="startBtn"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M1 3.5L7 2.5v5H1z" fill="#e34b2f"/><path d="M8 2.3L15 1v6.5H8z" fill="#4c9a4c"/><path d="M1 8.5h6v5L1 12.5z" fill="#215dc6"/><path d="M8 8.5h7V15L8 13.7z" fill="#e8a33d"/></svg><span>开始</span></button>
+    <div class="task-buttons"><button id="taskBtn" class="task-btn active"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1" y="1" width="14" height="14" fill="#fff" stroke="#0a3a8a"/><rect x="1" y="1" width="14" height="3" fill="#3a6ea5"/><path d="M4 6h8M4 9h8M4 12h8M7 4v10" stroke="#7fa0cc"/></svg><span id="taskBtnLabel">工作簿1 - XP 表格</span></button></div>
+    <div class="tray"><span id="clock">--:--</span></div>
+  </div>
+  <div id="startMenu" class="window" hidden>
+    <div class="start-head">XP 表格用户</div>
+    <ul class="start-items">
+      <li data-act="new">🗋 新建工作簿</li>
+      <li data-act="import">📂 打开 / 导入…</li>
+      <li data-act="export-xlsx">📊 导出 XLSX</li>
+      <li data-act="about">ℹ 关于</li>
+    </ul>
+  </div>
+</div>
+
+<div id="scrim" hidden></div>
+
+<div class="window dialog" id="chartDialog" hidden role="dialog" aria-label="图表向导">
+  <div class="title-bar"><div class="title-bar-text">图表向导</div><div class="title-bar-controls"><button aria-label="Close" data-close></button></div></div>
+  <div class="window-body">
+    <div class="chart-controls">
+      <fieldset>
+        <legend>图表类型</legend>
+        <input type="radio" name="chartType" id="ctBar" value="bar" checked><label for="ctBar">柱形图</label>
+        <input type="radio" name="chartType" id="ctLine" value="line"><label for="ctLine">折线图</label>
+        <input type="radio" name="chartType" id="ctPie" value="pie"><label for="ctPie">饼图</label>
+      </fieldset>
+      <div class="field-row"><label for="chartTitle">标题</label><input type="text" id="chartTitle" value="选区数据图表"></div>
+      <div class="field-row"><label>数据区域</label><span id="chartRangeLabel" class="range-label">A1</span></div>
+    </div>
+    <div class="chart-canvas-wrap"><canvas id="chartCanvas" width="560" height="320"></canvas></div>
+    <div class="dialog-buttons">
+      <button id="chartExport">导出 PNG</button>
+      <button data-close>关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="window dialog" id="sortDialog" hidden role="dialog" aria-label="排序">
+  <div class="title-bar"><div class="title-bar-text">排序</div><div class="title-bar-controls"><button aria-label="Close" data-close></button></div></div>
+  <div class="window-body">
+    <div class="field-row"><label for="sortRange">区域</label><input type="text" id="sortRange" readonly></div>
+    <div class="field-row"><label for="sortKey">主要关键字</label><select id="sortKey"></select></div>
+    <div class="field-row">
+      <input type="radio" name="sortDir" id="sdAsc" value="asc" checked><label for="sdAsc">升序</label>
+      <input type="radio" name="sortDir" id="sdDesc" value="desc"><label for="sdDesc">降序</label>
+    </div>
+    <div class="chk-row"><input type="checkbox" id="sortHeader" checked><label for="sortHeader">数据包含标题行</label></div>
+    <div class="dialog-buttons"><button id="sortOk" class="default">确定</button><button data-close>取消</button></div>
+  </div>
+</div>
+
+<div class="window dialog" id="pivotDialog" hidden role="dialog" aria-label="数据透视表">
+  <div class="title-bar"><div class="title-bar-text">数据透视表向导</div><div class="title-bar-controls"><button aria-label="Close" data-close></button></div></div>
+  <div class="window-body">
+    <div class="field-row"><label for="pvSheet">源工作表</label><select id="pvSheet"></select></div>
+    <div class="field-row"><label for="pvRange">数据区域</label><input type="text" id="pvRange" spellcheck="false"></div>
+    <div class="pv-grid">
+      <div class="field-row"><label for="pvRow">行字段</label><select id="pvRow"></select></div>
+      <div class="field-row"><label for="pvCol">列字段</label><select id="pvCol"></select></div>
+      <div class="field-row"><label for="pvVal">值字段</label><select id="pvVal"></select></div>
+      <div class="field-row"><label for="pvAgg">汇总方式</label><select id="pvAgg">
+        <option value="sum">求和</option><option value="count">计数</option><option value="avg">平均值</option><option value="max">最大值</option><option value="min">最小值</option>
+      </select></div>
+    </div>
+    <div class="chk-row"><input type="checkbox" id="pvTotals" checked><label for="pvTotals">包含总计</label></div>
+    <div class="pv-preview"><table id="pvPreview"></table></div>
+    <p class="dialog-note" id="pvMsg"></p>
+    <div class="dialog-buttons"><button id="pvOk" class="default">生成透视表</button><button data-close>取消</button></div>
+  </div>
+</div>
+
+<div class="window dialog" id="serverDialog" hidden role="dialog" aria-label="打开服务器文件">
+  <div class="title-bar"><div class="title-bar-text">打开服务器文件</div><div class="title-bar-controls"><button aria-label="Close" data-close></button></div></div>
+  <div class="window-body">
+    <div class="field-row sv-pathrow"><label for="svPath">目录</label><input type="text" id="svPath" spellcheck="false"><button id="svGo" type="button">转到</button><button id="svUp" type="button">↑ 上级</button></div>
+    <div class="sv-list" id="svList" role="listbox" aria-label="文件列表"></div>
+    <div class="dialog-buttons"><button id="svOpen" class="default">打开</button><button data-close>取消</button></div>
+    <p class="dialog-note" id="svMsg"></p>
+  </div>
+</div>
+
+<div class="window dialog" id="findDialog" hidden role="dialog" aria-label="查找和替换">
+  <div class="title-bar"><div class="title-bar-text">查找和替换</div><div class="title-bar-controls"><button aria-label="Close" data-close></button></div></div>
+  <div class="window-body">
+    <div class="field-row"><label for="findWhat">查找内容</label><input type="text" id="findWhat"></div>
+    <div class="field-row"><label for="replaceWith">替换为</label><input type="text" id="replaceWith"></div>
+    <div class="chk-row"><input type="checkbox" id="findCase"><label for="findCase">区分大小写</label></div>
+    <div class="dialog-buttons">
+      <button id="findNext" class="default">查找下一个</button>
+      <button id="replaceOne">替换</button>
+      <button id="replaceAll">全部替换</button>
+      <button data-close>关闭</button>
+    </div>
+    <p class="dialog-note" id="findMsg"></p>
+  </div>
+</div>
+
+<div class="window dialog" id="fnDialog" hidden role="dialog" aria-label="插入函数">
+  <div class="title-bar"><div class="title-bar-text">插入函数</div><div class="title-bar-controls"><button aria-label="Close" data-close></button></div></div>
+  <div class="window-body">
+    <div class="field-row"><label for="fnSearch">搜索</label><input type="text" id="fnSearch" placeholder="如：求和 / SUM"></div>
+    <select id="fnList" size="9" aria-label="函数列表"></select>
+    <p class="fn-desc" id="fnDesc"></p>
+    <div class="dialog-buttons"><button id="fnInsert" class="default">插入到编辑栏</button><button data-close>关闭</button></div>
+  </div>
+</div>
+
+<div class="window dialog" id="shortcutsDialog" hidden role="dialog" aria-label="快捷键">
+  <div class="title-bar"><div class="title-bar-text">键盘快捷键</div><div class="title-bar-controls"><button aria-label="Close" data-close></button></div></div>
+  <div class="window-body">
+    <table class="shortcut-table">
+      <tr><td>Enter / Tab</td><td>确认编辑并下移 / 右移</td></tr>
+      <tr><td>F2 或双击</td><td>编辑单元格</td></tr>
+      <tr><td>方向键 / Shift+方向键</td><td>移动 / 扩展选区</td></tr>
+      <tr><td>Ctrl+C / X / V</td><td>复制 / 剪切 / 粘贴</td></tr>
+      <tr><td>Ctrl+Z / Y</td><td>撤销 / 重做</td></tr>
+      <tr><td>Ctrl+B / I / U</td><td>加粗 / 倾斜 / 下划线</td></tr>
+      <tr><td>Ctrl+F / H</td><td>查找 / 替换</td></tr>
+      <tr><td>Ctrl+S / O / N</td><td>保存 / 导入 / 新建</td></tr>
+      <tr><td>Ctrl+`</td><td>显示公式</td></tr>
+      <tr><td>Delete</td><td>清除内容</td></tr>
+      <tr><td>手机：点按选格，再点一次编辑；拖动右下角手柄扩选</td><td></td></tr>
+    </table>
+    <div class="dialog-buttons"><button data-close class="default">确定</button></div>
+  </div>
+</div>
+
+<div class="window dialog" id="aboutDialog" hidden role="dialog" aria-label="关于">
+  <div class="title-bar"><div class="title-bar-text">关于 XP 表格</div><div class="title-bar-controls"><button aria-label="Close" data-close></button></div></div>
+  <div class="window-body about-body">
+    <svg viewBox="0 0 16 16" width="48" height="48" aria-hidden="true"><rect x="1" y="1" width="14" height="14" fill="#fff" stroke="#0a3a8a"/><rect x="1" y="1" width="14" height="3" fill="#3a6ea5"/><path d="M4 6h8M4 9h8M4 12h8M7 4v10" stroke="#7fa0cc"/></svg>
+    <div>
+      <h3>XP 表格 <small>v1.0</small></h3>
+      <p>基于 XP.css 的浏览器电子表格。<br>公式计算 · 数据分析 · CSV / XLSX / JSON 导入导出 · 本地自动保存。</p>
+      <p class="muted">数据仅存于本机浏览器，不会上传。</p>
+    </div>
+    <div class="dialog-buttons"><button data-close class="default">确定</button></div>
+  </div>
+</div>
+
+<div class="window dialog" id="confirmDialog" hidden role="dialog" aria-label="确认">
+  <div class="title-bar"><div class="title-bar-text" id="confirmTitle">确认</div><div class="title-bar-controls"><button aria-label="Close" data-close></button></div></div>
+  <div class="window-body">
+    <p id="confirmMsg" class="confirm-msg"></p>
+    <div class="dialog-buttons"><button id="confirmOk" class="default">确定</button><button id="confirmCancel">取消</button></div>
+  </div>
+</div>
+
+<div class="window dialog" id="colorDialog" hidden role="dialog" aria-label="选择颜色">
+  <div class="title-bar"><div class="title-bar-text" id="colorTitle">颜色</div><div class="title-bar-controls"><button aria-label="Close" data-close></button></div></div>
+  <div class="window-body">
+    <div class="color-grid" id="colorGrid"></div>
+    <div class="dialog-buttons"><button id="colorNone">无 / 默认</button><button data-close>取消</button></div>
+  </div>
+</div>
+
+<ul id="ctxMenu" class="ctx-menu" hidden></ul>
+<div id="toast" hidden></div>
+<input type="file" id="fileInput" hidden accept=".csv,.tsv,.txt,.xlsx,.xls,.json">
+<input type="color" id="hiddenColor" hidden>
+
+<script src="/sheets/vendor/xlsx.full.min.js"></script>
+<script src="/sheets/js/engine.js"></script>
+<script src="/sheets/js/chart.js"></script>
+<script src="/sheets/js/app.js"></script>
+</body>
+</html>

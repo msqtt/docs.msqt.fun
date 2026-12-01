@@ -12,8 +12,10 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const TEXT_EXT = new Set(['.md', '.markdown', '.mdown', '.mkd', '.mkdn', '.mdx', '.txt']);
 const IMG_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.bmp', '.ico', '.avif']);
+const SHEET_EXT = new Set(['.csv', '.tsv', '.xlsx', '.xls']);
 const MAX_TEXT = 8 * 1024 * 1024;
 const MAX_BODY = 16 * 1024 * 1024;
+const MAX_SHEET = 32 * 1024 * 1024;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -56,13 +58,13 @@ function sendJSON(res, code, obj) {
   res.end(body);
 }
 
-function readBody(req) {
+function readBody(req, limit = MAX_BODY) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on('data', (c) => {
       size += c.length;
-      if (size > MAX_BODY) {
+      if (size > limit) {
         reject(new Error('body too large'));
         req.destroy();
         return;
@@ -139,6 +141,7 @@ async function apiFilePut(req, res) {
 }
 
 async function apiList(res, url) {
+  const extSet = url.searchParams.get('kind') === 'sheet' ? SHEET_EXT : TEXT_EXT;
   let dir = normalizePath(url.searchParams.get('dir') || os.homedir());
   if (!dir) dir = os.homedir();
   let entries;
@@ -153,7 +156,7 @@ async function apiList(res, url) {
     if (e.name.startsWith('.') || e.name === 'node_modules') continue;
     const full = path.join(dir, e.name);
     if (e.isDirectory()) dirs.push({ name: e.name, type: 'dir', path: full });
-    else if (e.isFile() && TEXT_EXT.has(path.extname(e.name).toLowerCase())) files.push({ name: e.name, type: 'file', path: full });
+    else if (e.isFile() && extSet.has(path.extname(e.name).toLowerCase())) files.push({ name: e.name, type: 'file', path: full });
     if (dirs.length + files.length >= 800) break;
   }
   const cmp = (a, b) => a.name.localeCompare(b.name, 'zh-CN');
@@ -187,6 +190,70 @@ async function apiRaw(res, url) {
     'X-Content-Type-Options': 'nosniff'
   });
   fs.createReadStream(p).pipe(res);
+}
+
+async function apiSheetGet(req, res, url) {
+  const p = normalizePath(url.searchParams.get('path'));
+  if (!p) return sendJSON(res, 400, { ok: false, error: 'badpath', message: '缺少有效的文件路径' });
+  const ext = path.extname(p).toLowerCase();
+  if (!SHEET_EXT.has(ext)) {
+    return sendJSON(res, 415, { ok: false, error: 'badtype', message: '仅支持打开表格文件（.csv .tsv .xlsx .xls）' });
+  }
+  let stat;
+  try {
+    stat = await fsp.stat(p);
+  } catch {
+    return sendJSON(res, 404, { ok: false, error: 'notfound', message: `找不到文件：${p}` });
+  }
+  if (!stat.isFile()) return sendJSON(res, 404, { ok: false, error: 'notfound', message: `不是普通文件：${p}` });
+  if (stat.size > MAX_SHEET) return sendJSON(res, 413, { ok: false, error: 'toobig', message: '文件过大（超过 32 MB）' });
+  const buf = await fsp.readFile(p);
+  sendJSON(res, 200, {
+    ok: true,
+    path: p,
+    name: path.basename(p),
+    dir: path.dirname(p),
+    ext,
+    base64: buf.toString('base64'),
+    mtime: stat.mtimeMs,
+    size: stat.size
+  });
+}
+
+async function apiSheetPut(req, res) {
+  let data;
+  try {
+    data = JSON.parse(await readBody(req, MAX_SHEET * 2));
+  } catch {
+    return sendJSON(res, 400, { ok: false, error: 'badbody', message: '请求体不是合法 JSON' });
+  }
+  const p = normalizePath(data.path);
+  if (!p) return sendJSON(res, 400, { ok: false, error: 'badpath', message: '缺少有效的文件路径' });
+  const ext = path.extname(p).toLowerCase();
+  if (!SHEET_EXT.has(ext)) {
+    return sendJSON(res, 415, { ok: false, error: 'badtype', message: '仅允许保存为表格文件（.csv .tsv .xlsx .xls）' });
+  }
+  if (typeof data.base64 !== 'string') return sendJSON(res, 400, { ok: false, error: 'badbody', message: 'base64 必须是字符串' });
+  const buf = Buffer.from(data.base64, 'base64');
+  if (buf.length > MAX_SHEET) return sendJSON(res, 413, { ok: false, error: 'toobig', message: '内容过大（超过 32 MB）' });
+
+  let existing = null;
+  try {
+    existing = await fsp.stat(p);
+  } catch { /* new file */ }
+  if (existing && typeof data.baseMtime === 'number' && Math.abs(existing.mtimeMs - data.baseMtime) > 1500) {
+    return sendJSON(res, 409, { ok: false, error: 'conflict', message: '文件在磁盘上已被其他程序修改', mtime: existing.mtimeMs });
+  }
+  if (existing && existing.isDirectory()) {
+    return sendJSON(res, 409, { ok: false, error: 'isdir', message: '目标路径是一个目录' });
+  }
+  const dir = path.dirname(p);
+  await fsp.mkdir(dir, { recursive: true });
+  const tmp = path.join(dir, `.${path.basename(p)}.xpsheet-${process.pid}-${Date.now()}.tmp`);
+  await fsp.writeFile(tmp, buf);
+  await fsp.rename(tmp, p);
+  const stat = await fsp.stat(p);
+  sendJSON(res, 200, { ok: true, path: p, mtime: stat.mtimeMs, size: stat.size });
 }
 
 async function serveStatic(req, res, pathname) {
@@ -231,6 +298,8 @@ const server = http.createServer(async (req, res) => {
       if (pathname === '/api/file' && (req.method === 'PUT' || req.method === 'POST')) return await apiFilePut(req, res);
       if (pathname === '/api/list' && req.method === 'GET') return await apiList(res, url);
       if (pathname === '/api/raw' && req.method === 'GET') return await apiRaw(res, url);
+      if (pathname === '/api/sheet' && req.method === 'GET') return await apiSheetGet(req, res, url);
+      if (pathname === '/api/sheet' && (req.method === 'PUT' || req.method === 'POST')) return await apiSheetPut(req, res);
       if (pathname === '/api/meta' && req.method === 'GET') {
         return sendJSON(res, 200, { ok: true, home: os.homedir(), cwd: process.cwd(), platform: process.platform, sep: path.sep });
       }
@@ -243,8 +312,9 @@ const server = http.createServer(async (req, res) => {
 
     if (await serveStatic(req, res, pathname)) return;
 
-    // SPA: /md/{local path} and any other route serve the app shell
-    const served = await serveStatic(req, res, '/index.html');
+    // SPA: /excel/{local path} serves the sheets shell; /md/{local path} and others serve the docs shell
+    const shell = pathname.startsWith('/excel/') ? '/sheets/index.html' : '/index.html';
+    const served = await serveStatic(req, res, shell);
     if (!served) { res.writeHead(500); res.end('index.html missing'); }
   } catch (err) {
     if (!res.headersSent) sendJSON(res, 500, { ok: false, error: 'internal', message: String(err && err.message || err) });
@@ -276,5 +346,6 @@ server.listen(PORT, HOST, () => {
   console.log(`文 · 本地 Markdown 阅读器已启动:`);
   console.log(`  本机:   http://${HOST}:${PORT}/`);
   console.log(`  打开文档: http://${HOST}:${PORT}/md/Users/you/notes/README.md`);
+  console.log(`  打开表格: http://${HOST}:${PORT}/excel/Users/you/data/sales.csv`);
   console.log(`  线上映射: https://md.msqt.fun/md/{本地文件绝对路径}  → 反代到本服务即可`);
 });
