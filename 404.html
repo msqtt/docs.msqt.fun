@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>正在打开…</title>
+<script>
+(function () {
+  var p = location.pathname;
+  var base = p.match(/^\/docs\.msqt\.fun\//) ? '/docs.msqt.fun/' : '/';
+  var rest = p.slice(base.length);
+  var target = base;
+  try {
+    if (rest.indexOf('excel/') === 0) target = base + 'sheets/?path=' + encodeURIComponent('/' + decodeURIComponent(rest.slice(6)));
+    else if (rest.indexOf('md/') === 0) target = base + '?path=' + encodeURIComponent('/' + decodeURIComponent(rest.slice(3)));
+  } catch (e) { /* 路径编码异常时回首页 */ }
+  location.replace(target);
+})();
+</script>
+</head>
+<body></body>
+</html>

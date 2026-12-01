@@ -110,7 +110,7 @@ body {
 #desktop {
   position: fixed;
   inset: 0;
-  background: #2f7015 url("/wallpaper.svg") center / cover no-repeat;
+  background: #2f7015 url("wallpaper.svg") center / cover no-repeat;
   overflow: hidden;
 }
 

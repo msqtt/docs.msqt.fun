@@ -26,7 +26,39 @@ const store = {
 };
 
 /* ================= API ================= */
+const BASE = location.pathname.match(/^\/docs\.msqt\.fun\//) ? '/docs.msqt.fun/' : '/';
+let STATIC = location.hostname.endsWith('github.io');
+const siteUrl = (p) => BASE + String(p).replace(/^\//, '');
+
+async function staticApi(url, opts) {
+  const u = new URL(url, 'http://x');
+  const method = (opts && opts.method) || 'GET';
+  if (u.pathname === '/api/meta') {
+    return { status: 200, data: { ok: true, home: '/', cwd: BASE, platform: 'web', sep: '/' } };
+  }
+  if (u.pathname === '/api/list') {
+    return { status: 200, data: { ok: false, error: 'static', message: 'GitHub Pages 静态部署不支持浏览服务器目录' } };
+  }
+  if (u.pathname === '/api/file' && method !== 'GET') {
+    return { status: 403, data: { ok: false, error: 'readonly', message: 'GitHub Pages 为只读静态部署，无法写回磁盘。请用「导出 HTML」保存内容。' } };
+  }
+  if (u.pathname === '/api/file') {
+    const p = u.searchParams.get('path') || '';
+    try {
+      const res = await fetch(siteUrl(p));
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const content = await res.text();
+      const name = p.split('/').pop() || p;
+      return { status: 200, data: { ok: true, path: p, name, dir: p.slice(0, p.length - name.length) || '/', content, mtime: 0, size: content.length } };
+    } catch {
+      return { status: 404, data: { ok: false, error: 'notfound', message: '静态部署只能打开仓库内的文件，无法读取本地磁盘路径。请把文件放入仓库，或用本地服务打开。' } };
+    }
+  }
+  return { status: 404, data: { ok: false, error: 'notfound', message: '静态部署不支持该接口' } };
+}
+
 async function api(url, opts) {
+  if (STATIC) return staticApi(url, opts);
   const res = await fetch(url, opts);
   let data = null;
   try { data = await res.json(); } catch { /* ignore */ }
@@ -45,7 +77,7 @@ function normalizePath(p) {
 }
 
 function urlFor(path) {
-  return '/md' + path.split('/').map(encodeURIComponent).join('/');
+  return BASE + 'md' + path.split('/').map(encodeURIComponent).join('/');
 }
 
 function pathFromLocation() {
@@ -214,7 +246,7 @@ async function renderContent(content, { preserveScroll = false } = {}) {
   $$('img', reader).forEach((img) => {
     const src = img.getAttribute('src') || '';
     if (!/^(https?:|data:|\/\/)/i.test(src)) {
-      img.src = '/api/raw?path=' + encodeURIComponent(resolveRelative(src));
+      img.src = STATIC ? siteUrl(resolveRelative(src)) : '/api/raw?path=' + encodeURIComponent(resolveRelative(src));
     }
     img.classList.add('xp-img');
     img.loading = 'lazy';
@@ -259,7 +291,7 @@ async function renderContent(content, { preserveScroll = false } = {}) {
         openFile(resolved);
       });
     } else {
-      a.href = '/api/raw?path=' + encodeURIComponent(resolved);
+      a.href = STATIC ? siteUrl(resolved) : '/api/raw?path=' + encodeURIComponent(resolved);
       a.target = '_blank';
       a.rel = 'noopener noreferrer';
     }
@@ -1153,7 +1185,7 @@ function stepFontSize(dir) {
 async function exportHtml() {
   if (!state.content) return;
   let css = '';
-  try { css = await (await fetch('/style.css')).text(); } catch { css = ''; }
+  try { css = await (await fetch(BASE + 'style.css')).text(); } catch { css = ''; }
   const html =
     `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${esc(state.name || 'Markdown')}</title>` +
     `<style>${css}\nbody{overflow:visible;background:#fff}#desktop{position:static;background:none}` +
@@ -1516,6 +1548,7 @@ async function boot() {
   try {
     const meta = await api('/api/meta');
     if (meta.data && meta.data.ok) { state.home = meta.data.home; state.cwd = meta.data.cwd; }
+    else STATIC = true;
   } catch { /* 服务异常时仍可显示界面 */ }
 
   const p = pathFromLocation();

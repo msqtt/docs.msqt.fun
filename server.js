@@ -283,6 +283,28 @@ async function serveStatic(req, res, pathname) {
   return true;
 }
 
+async function serveShell(req, res, shell, base) {
+  const filePath = path.join(PUBLIC_DIR, shell);
+  let html;
+  try {
+    html = await fsp.readFile(filePath, 'utf8');
+  } catch {
+    return false;
+  }
+  // 静态注入 base：预加载扫描器在脚本执行前就会解析相对资源 URL
+  html = html.replace('<head>', '<head>\n<base href="' + base + '">');
+  const buf = Buffer.from(html, 'utf8');
+  res.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Length': buf.length,
+    'Cache-Control': 'no-cache',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  if (req.method === 'HEAD') return res.end();
+  res.end(buf);
+  return true;
+}
+
 const server = http.createServer(async (req, res) => {
   let url;
   try {
@@ -313,8 +335,11 @@ const server = http.createServer(async (req, res) => {
     if (await serveStatic(req, res, pathname)) return;
 
     // SPA: /excel/{local path} serves the sheets shell; /md/{local path} and others serve the docs shell
-    const shell = pathname.startsWith('/excel/') ? '/sheets/index.html' : '/index.html';
-    const served = await serveStatic(req, res, shell);
+    if (pathname.startsWith('/excel/')) {
+      if (await serveShell(req, res, '/sheets/index.html', '/sheets/')) return;
+      res.writeHead(500); return res.end('sheets index.html missing');
+    }
+    const served = await serveShell(req, res, '/index.html', '/');
     if (!served) { res.writeHead(500); res.end('index.html missing'); }
   } catch (err) {
     if (!res.headersSent) sendJSON(res, 500, { ok: false, error: 'internal', message: String(err && err.message || err) });

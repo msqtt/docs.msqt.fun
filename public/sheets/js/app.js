@@ -940,8 +940,13 @@
   }
 
   /* ================= 服务器文件（/excel/{path} 深链） ================= */
+  const BASE = location.pathname.match(/^\/docs\.msqt\.fun\//) ? '/docs.msqt.fun/' : '/';
+  let STATIC = location.hostname.endsWith('github.io');
   let serverFile = null;
   let svDir = null, svParent = null, svSel = null;
+  function svApplyStaticUI() {
+    document.querySelectorAll('[data-act="open-server"], [data-act="save-server"]').forEach(li => { li.style.display = 'none'; });
+  }
   function svNormalize(p) {
     if (typeof p !== 'string') return null;
     p = p.trim();
@@ -950,7 +955,9 @@
     if (!p.startsWith('/')) p = '/' + p;
     return p;
   }
-  function svUrlFor(p) { return '/excel' + p.split('/').map(encodeURIComponent).join('/'); }
+  function svUrlFor(p) {
+    return STATIC ? BASE + 'sheets/?path=' + encodeURIComponent(p) : BASE + 'excel' + p.split('/').map(encodeURIComponent).join('/');
+  }
   function b64ToBytes(b64) {
     const bin = atob(b64);
     const u = new Uint8Array(bin.length);
@@ -966,14 +973,31 @@
     const p = svNormalize(raw);
     if (!p) { toast('缺少有效的文件路径'); return false; }
     setStatus('正在打开服务器文件…');
-    let data;
-    try {
-      const res = await fetch('/api/sheet?path=' + encodeURIComponent(p));
-      data = await res.json();
-      if (!data.ok) throw new Error(data.message || '打开失败');
-    } catch (e) {
-      setStatus('打开失败'); toast('打开失败：' + e.message); return false;
+    let data = null;
+    if (!STATIC) {
+      try {
+        const res = await fetch('/api/sheet?path=' + encodeURIComponent(p));
+        const j = await res.json().catch(() => null);
+        if (j && j.ok) data = j;
+        else if (j && !j.ok) { setStatus('打开失败'); toast('打开失败：' + (j.message || '未知错误')); return false; }
+        else STATIC = true;
+      } catch { STATIC = true; }
     }
+    if (STATIC) {
+      svApplyStaticUI();
+      try {
+        const res = await fetch(BASE + p.replace(/^\//, ''));
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const buf = new Uint8Array(await res.arrayBuffer());
+        const name = p.split('/').pop() || p;
+        data = { ok: true, path: p, name, ext: '.' + name.split('.').pop().toLowerCase(), base64: bytesToB64(buf), mtime: 0 };
+      } catch (e) {
+        setStatus('打开失败');
+        toast('静态部署只能打开仓库内的文件，无法读取本地磁盘路径');
+        return false;
+      }
+    }
+    if (!data) { setStatus('打开失败'); toast('打开失败'); return false; }
     try {
       const base = data.name.replace(/\.[^.]+$/, '');
       const bytes = b64ToBytes(data.base64);
@@ -1013,6 +1037,11 @@
   }
   async function saveServer() {
     if (!serverFile) { save(true); return; }
+    if (STATIC) {
+      save(false);
+      toast('GitHub Pages 为只读静态部署：已保存到浏览器，写回磁盘请用导出或本地服务');
+      return;
+    }
     const ext = serverFile.ext;
     let bytes;
     if (ext === '.csv') bytes = new TextEncoder().encode(csvText());
@@ -2029,6 +2058,7 @@
   if (localStorage.getItem(LS_KEY)) setStatus('已从浏览器恢复上次的工作簿');
   else setStatus('就绪 · 示例数据已载入');
   save(false);
+  if (STATIC) svApplyStaticUI();
   const svQ = new URLSearchParams(location.search).get('path');
   const svM = location.pathname.match(/^\/excel\/(.+)$/);
   const svInit = svQ || (svM && decodeURIComponent(svM[1]));
