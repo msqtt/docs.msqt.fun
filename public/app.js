@@ -17,7 +17,8 @@ const state = {
   browseDir: '',
   maximized: false, minimized: false, closed: false,
   prevGeom: null,
-  diagramSeq: 0
+  diagramSeq: 0,
+  fsa: null
 };
 
 const store = {
@@ -479,6 +480,10 @@ async function openFile(rawPath, { push = true } = {}) {
   }
   hideLoading();
   if (!res.data || !res.data.ok) {
+    if (STATIC && window.FSA && FSA.supported() && res.data && res.data.error === 'notfound') {
+      await openViaFSA(p, { push });
+      return;
+    }
     const msg = (res.data && res.data.message) || `打开失败（HTTP ${res.status}）`;
     $('#st-state').textContent = '打开失败';
     showDialog({
@@ -488,9 +493,13 @@ async function openFile(rawPath, { push = true } = {}) {
     }).then((r) => { if (r === 'open') showOpenDialog(); });
     return;
   }
-  const d = res.data;
+  await applyOpened(res.data, { push, fsa: null });
+}
+
+async function applyOpened(d, { push = true, fsa = null } = {}) {
   state.path = d.path; state.name = d.name; state.dir = d.dir;
   state.content = d.content; state.mtime = d.mtime;
+  state.fsa = fsa;
   $('#editor').value = d.content;
   $('#address').value = d.path;
   setDirty(false);
@@ -498,14 +507,95 @@ async function openFile(rawPath, { push = true } = {}) {
   $('#st-enc').textContent = 'UTF-8';
   await renderContent(d.content);
   $('#read-pane').scrollTop = 0;
-  loadFileTree(d.dir);
+  if (fsa) loadLocalTree(); else loadFileTree(d.dir);
   pushRecent(d.path, d.name);
   if (push) history.pushState({ path: d.path }, '', urlFor(d.path));
   updateModeUI();
 }
 
+// 静态部署下经 File System Access 打开本地文件：匹配已授权 handle → 授权 → 读取。
+async function openViaFSA(absPath, { push = true } = {}) {
+  const hit = await FSA.resolvePath(absPath);
+  if (!hit) {
+    $('#st-state').textContent = '打开失败';
+    const r = await showDialog({
+      title: '无法打开本地文件', icon: 'i-warn',
+      html: `<p>该路径不在任何已授权的本地目录中。</p><p style="color:#777">浏览器无法凭路径直接读取磁盘。请先「授权本地目录」或「打开本地文件」选择一次，之后即可用深链打开其下文件。</p>`,
+      buttons: [{ id: 'file', label: '打开本地文件…' }, { id: 'dir', label: '授权本地目录…' }, { id: 'cancel', label: '取消', primary: true }]
+    });
+    if (r === 'file') pickLocalFile();
+    else if (r === 'dir') grantLocalDir();
+    return false;
+  }
+  let granted = await FSA.query(hit.fileHandle);
+  if (!granted) {
+    const r = await showDialog({
+      title: '需要授权访问本地文件', icon: 'i-question',
+      html: `<p>本站请求打开并保存本地文件：</p><p style="font-family:monospace;word-break:break-all">${esc(hit.relPath)}</p><p style="color:#777">点击后浏览器会询问是否授权。</p>`,
+      buttons: [{ id: 'grant', label: '授权并打开', primary: true }, { id: 'cancel', label: '取消' }]
+    });
+    if (r !== 'grant') { $('#st-state').textContent = '已取消'; return false; }
+    granted = await FSA.request(hit.fileHandle);
+    if (!granted) { showBalloon('授权被拒绝', '无法打开该本地文件', 'i-warn'); $('#st-state').textContent = '打开失败'; return false; }
+  }
+  let data;
+  try { data = await FSA.read(hit.fileHandle); }
+  catch { showBalloon('读取失败', '无法读取该本地文件', 'i-error'); $('#st-state').textContent = '打开失败'; return false; }
+  const dir = absPath.slice(0, absPath.length - data.name.length) || '/';
+  await applyOpened(
+    { path: absPath, name: data.name, dir, content: data.content, mtime: data.lastModified },
+    { push, fsa: { fileHandle: hit.fileHandle, dirHandle: hit.dirHandle, relPath: hit.relPath } }
+  );
+  return true;
+}
+
+async function pickLocalFile() {
+  if (!(window.FSA && FSA.supported())) return;
+  let handle;
+  try { handle = await FSA.pickFile(); }
+  catch { return; }
+  showWindow();
+  let data;
+  try { data = await FSA.read(handle); }
+  catch { showBalloon('读取失败', '无法读取该文件', 'i-error'); return; }
+  await applyOpened(
+    { path: '/' + data.name, name: data.name, dir: '/', content: data.content, mtime: data.lastModified },
+    { push: false, fsa: { fileHandle: handle, dirHandle: null, relPath: data.name } }
+  );
+  showBalloon('已打开本地文件', `${data.name} — Ctrl+S 保存回原文件`, 'i-info', 3200);
+}
+
+async function grantLocalDir() {
+  if (!(window.FSA && FSA.supported())) return;
+  let handle;
+  try { handle = await FSA.pickDirectory(); }
+  catch { return; }
+  showWindow();
+  loadLocalTree();
+  showBalloon('已授权目录', `${handle.name} — 现在可用深链打开其下文件`, 'i-info', 3600);
+}
+
 async function saveFile({ force = false, saveAsPath = null } = {}) {
   const content = state.mode === 'read' ? state.content : $('#editor').value;
+  if (STATIC && state.fsa && state.fsa.fileHandle && !saveAsPath) {
+    $('#st-state').textContent = '正在保存…';
+    try {
+      let ok = await FSA.query(state.fsa.fileHandle);
+      if (!ok) ok = await FSA.request(state.fsa.fileHandle);
+      if (!ok) { showBalloon('未授权', '无法写回本地文件', 'i-warn'); $('#st-state').textContent = '保存失败'; return; }
+      await FSA.write(state.fsa.fileHandle, content);
+      const f = await state.fsa.fileHandle.getFile();
+      state.mtime = f.lastModified; state.content = content;
+      setDirty(false);
+      const t = new Date();
+      $('#st-state').textContent = `已保存 ${pad2(t.getHours())}:${pad2(t.getMinutes())}:${pad2(t.getSeconds())}`;
+      showBalloon('已保存', `${state.name} 已写回本地文件`, 'i-info', 2600);
+    } catch {
+      $('#st-state').textContent = '保存失败';
+      showDialog({ title: '保存失败', icon: 'i-error', html: '<p>无法写回本地文件。</p>', buttons: [{ id: 'ok', label: '确定', primary: true }] });
+    }
+    return;
+  }
   const target = saveAsPath || state.path;
   if (!target) { showSaveAsDialog(); return; }
   $('#st-state').textContent = '正在保存…';
@@ -554,6 +644,7 @@ async function saveFile({ force = false, saveAsPath = null } = {}) {
 }
 
 function showSaveAsDialog() {
+  if (STATIC && window.FSA && FSA.supported()) { saveAsLocal(); return; }
   const def = state.path || (state.dir || state.home || '') + '/未命名.md';
   let chosen = def;
   showDialog({
@@ -576,6 +667,26 @@ function showSaveAsDialog() {
     const p = normalizePath(chosen);
     if (p) saveFile({ saveAsPath: p });
   });
+}
+
+async function saveAsLocal() {
+  const content = state.mode === 'read' ? state.content : $('#editor').value;
+  let handle;
+  try { handle = await FSA.pickSaveFile(state.name || '未命名.md'); }
+  catch { return; }
+  try {
+    await FSA.write(handle, content);
+    await FSA.saveGrant(handle, 'file');
+    const f = await handle.getFile();
+    state.fsa = { fileHandle: handle, dirHandle: null, relPath: handle.name };
+    state.path = '/' + handle.name; state.name = handle.name; state.dir = '/';
+    state.content = content; state.mtime = f.lastModified;
+    $('#address').value = state.path;
+    setDirty(false);
+    showBalloon('已另存为', `${handle.name} 已保存到本地`, 'i-info', 2600);
+  } catch {
+    showDialog({ title: '保存失败', icon: 'i-error', html: '<p>无法写入本地文件。</p>', buttons: [{ id: 'ok', label: '确定', primary: true }] });
+  }
 }
 
 /* ================= 模式切换 ================= */
@@ -781,6 +892,89 @@ function fileTreeRow(entry, isUp = false) {
     });
   }
   return li;
+}
+
+/* ================= 本地授权目录树（FSA） ================= */
+async function loadLocalTree() {
+  const tree = $('#filetree');
+  const grants = FSA.listGrants();
+  $('#files-panel .side-title').innerHTML = `${icon('i-folder')}<span>本地文件</span>`;
+  tree.innerHTML = '';
+  if (!grants.length) {
+    tree.innerHTML = '<li class="ft-loading">尚未授权本地目录<br>用菜单「授权本地目录…」</li>';
+    return;
+  }
+  for (const g of grants) {
+    if (g.kind === 'dir') tree.appendChild(localDirRow(g.handle, g.name));
+    else tree.appendChild(localFileRow(g.handle, '/' + g.name, g.name));
+  }
+}
+
+function localFileRow(handle, displayPath, label) {
+  const li = document.createElement('li');
+  const row = document.createElement('div');
+  row.className = 'ft-row';
+  row.title = displayPath;
+  row.innerHTML = `<span class="ft-caret"></span>${icon('i-file')}<span class="ft-name">${esc(label || handle.name)}</span>`;
+  row.addEventListener('click', () => openLocalHandle(handle, displayPath));
+  li.appendChild(row);
+  return li;
+}
+
+function localDirRow(dirHandle, label) {
+  const li = document.createElement('li');
+  const row = document.createElement('div');
+  row.className = 'ft-row';
+  row.title = label;
+  row.innerHTML = `<span class="ft-caret">▶</span>${icon('i-folder')}<span class="ft-name">${esc(label)}</span>`;
+  li.appendChild(row);
+  const children = document.createElement('ul');
+  children.className = 'ft-children';
+  children.hidden = true;
+  li.appendChild(children);
+  let loaded = false;
+  row.addEventListener('click', async () => {
+    const open = children.hidden;
+    children.hidden = !open;
+    $('.ft-caret', row).textContent = open ? '▼' : '▶';
+    row.querySelector('use').setAttribute('href', open ? '#i-folder-open' : '#i-folder');
+    if (open && !loaded) {
+      loaded = true;
+      children.innerHTML = '<li class="ft-loading">加载中…</li>';
+      let entries;
+      try { entries = await FSA.listDir(dirHandle); }
+      catch { children.innerHTML = '<li class="ft-loading">无法读取（需授权）</li>'; return; }
+      children.innerHTML = '';
+      if (!entries.length) children.innerHTML = '<li class="ft-loading">（空）</li>';
+      for (const e of entries) {
+        if (e.kind === 'dir') children.appendChild(localDirRow(e.handle, e.name));
+        else if (/\.(md|markdown|txt)$/i.test(e.name)) children.appendChild(localFileRow(e.handle, e.name, e.name));
+      }
+    }
+  });
+  return li;
+}
+
+async function openLocalHandle(handle, displayPath) {
+  let granted = await FSA.query(handle);
+  if (!granted) {
+    const r = await showDialog({
+      title: '需要授权访问本地文件', icon: 'i-question',
+      html: `<p>本站请求打开并保存本地文件：</p><p style="font-family:monospace;word-break:break-all">${esc(handle.name)}</p>`,
+      buttons: [{ id: 'grant', label: '授权并打开', primary: true }, { id: 'cancel', label: '取消' }]
+    });
+    if (r !== 'grant') return;
+    granted = await FSA.request(handle);
+    if (!granted) { showBalloon('授权被拒绝', '无法打开该文件', 'i-warn'); return; }
+  }
+  let data;
+  try { data = await FSA.read(handle); }
+  catch { showBalloon('读取失败', '无法读取该文件', 'i-error'); return; }
+  const path = displayPath && displayPath.startsWith('/') ? displayPath : '/' + handle.name;
+  await applyOpened(
+    { path, name: data.name, dir: path.slice(0, path.length - data.name.length) || '/', content: data.content, mtime: data.lastModified },
+    { push: false, fsa: { fileHandle: handle, dirHandle: null, relPath: handle.name } }
+  );
 }
 
 /* ================= 对话框 / 气泡 ================= */
@@ -995,6 +1189,8 @@ function closeLightbox() { $('#lightbox').hidden = true; lb.pointers.clear(); }
 const MENUS = {
   file: [
     { label: '打开…', key: 'Ctrl+O', action: () => showOpenDialog() },
+    { label: '打开本地文件…', action: () => pickLocalFile(), enabled: () => STATIC && window.FSA && FSA.supported() },
+    { label: '授权本地目录…', action: () => grantLocalDir(), enabled: () => STATIC && window.FSA && FSA.supported() },
     { label: '保存', key: 'Ctrl+S', action: () => saveFile(), enabled: () => state.dirty && !!state.path },
     { label: '另存为…', action: () => showSaveAsDialog(), enabled: () => !!state.content },
     'sep',
@@ -1071,6 +1267,9 @@ function buildStartMenu() {
     `<div class="sm-columns"><div class="sm-left">` +
     `<div class="sm-item" data-act="restore">${icon('i-app')}<div class="sm-txt"><div class="sm-name">阅读器窗口</div><div class="sm-sub">回到当前文档</div></div></div>` +
     `<div class="sm-item" data-act="open">${icon('i-open')}<div class="sm-txt"><div class="sm-name">打开文件…</div><div class="sm-sub">浏览本地目录</div></div></div>` +
+    ((STATIC && window.FSA && FSA.supported()) ?
+      `<div class="sm-item" data-act="open-local">${icon('i-open')}<div class="sm-txt"><div class="sm-name">打开本地文件…</div><div class="sm-sub">浏览器选择文件</div></div></div>` +
+      `<div class="sm-item" data-act="grant-dir">${icon('i-folder')}<div class="sm-txt"><div class="sm-name">授权本地目录…</div><div class="sm-sub">授权后可深链打开</div></div></div>` : '') +
     `<div class="sm-item" data-act="demo">${icon('i-file')}<div class="sm-txt"><div class="sm-name">示例文档</div><div class="sm-sub">功能演示与测试</div></div></div>` +
     (recentItems ? `<div class="sm-sep"></div>${recentItems}` : '') +
     `</div><div class="sm-right">` +
@@ -1373,6 +1572,8 @@ function bindEvents() {
     const act = item.dataset.act;
     if (act === 'restore') showWindow();
     else if (act === 'open') { showWindow(); showOpenDialog(); }
+    else if (act === 'open-local') { showWindow(); pickLocalFile(); }
+    else if (act === 'grant-dir') { showWindow(); grantLocalDir(); }
     else if (act === 'demo') openDemo();
     else if (act === 'export') exportHtml();
     else if (act === 'print') window.print();
@@ -1448,13 +1649,31 @@ function bindEvents() {
 
   // 拖放文件
   win.addEventListener('dragover', (e) => { e.preventDefault(); });
-  win.addEventListener('drop', (e) => {
+  win.addEventListener('drop', async (e) => {
     e.preventDefault();
+    const item = e.dataTransfer.items && e.dataTransfer.items[0];
+    // getAsFileSystemHandle 必须在事件同步阶段调用（DataTransferItem 仅事件期间有效）
+    const handlePromise = (item && typeof item.getAsFileSystemHandle === 'function') ? item.getAsFileSystemHandle() : null;
     const file = e.dataTransfer.files && e.dataTransfer.files[0];
     if (!file) return;
     if (!/\.(md|markdown|txt)$/i.test(file.name)) {
       showBalloon('不支持的文件', '请拖入 .md / .markdown / .txt 文件', 'i-warn');
       return;
+    }
+    let handle = null;
+    if (handlePromise) { try { const h = await handlePromise; if (h && h.kind === 'file') handle = h; } catch { /* ignore */ } }
+    if (STATIC && handle && window.FSA && FSA.supported()) {
+      try {
+        await FSA.saveGrant(handle, 'file');
+        const data = await FSA.read(handle);
+        showWindow();
+        await applyOpened(
+          { path: '/' + data.name, name: data.name, dir: '/', content: data.content, mtime: data.lastModified },
+          { push: false, fsa: { fileHandle: handle, dirHandle: null, relPath: data.name } }
+        );
+        showBalloon('已载入拖放文件', `${data.name} — Ctrl+S 保存回原文件`, 'i-info', 4000);
+        return;
+      } catch { /* 退回 FileReader 只读模式 */ }
     }
     const reader = new FileReader();
     reader.onload = () => {
@@ -1462,6 +1681,7 @@ function bindEvents() {
       state.name = file.name;
       state.dir = '';
       state.content = String(reader.result);
+      state.fsa = null;
       $('#editor').value = state.content;
       $('#address').value = '';
       showWindow();
@@ -1553,6 +1773,8 @@ async function boot() {
     if (meta.data && meta.data.ok) { state.home = meta.data.home; state.cwd = meta.data.cwd; }
     else STATIC = true;
   } catch { /* 服务异常时仍可显示界面 */ }
+
+  if (STATIC && window.FSA && FSA.supported()) await FSA.init();
 
   const p = pathFromLocation();
   if (p) {
